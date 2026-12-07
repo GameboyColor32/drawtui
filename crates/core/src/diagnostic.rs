@@ -19,6 +19,22 @@ pub struct Diagnostic {
     pub message: String,
 }
 
+impl Diagnostic {
+    pub(crate) fn new(
+        severity: Severity,
+        code: DiagnosticCode,
+        cell_id: Option<&str>,
+        message: impl Into<String>,
+    ) -> Self {
+        Self {
+            severity,
+            code,
+            cell_id: cell_id.map(str::to_owned),
+            message: message.into(),
+        }
+    }
+}
+
 impl fmt::Display for Diagnostic {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}[{}]", self.severity, self.code)?;
@@ -73,6 +89,18 @@ pub enum DiagnosticCode {
     EdgeUnrouted,
     /// A per-cell limit was hit and the cell skipped.
     LimitExceeded,
+    /// A page's content could not be decoded; the page is kept, empty.
+    PageUndecodable,
+    /// A cell has no id and was skipped.
+    MissingId,
+    /// A cell reuses an earlier cell's id and was skipped.
+    DuplicateId,
+    /// A cell's parent does not exist, or was skipped, so the cell was too.
+    MissingParent,
+    /// A cell's chain of parents loops back on itself; the cell was skipped.
+    ParentCycle,
+    /// A number could not be read and was taken as 0.
+    InvalidNumber,
 }
 
 impl DiagnosticCode {
@@ -85,6 +113,12 @@ impl DiagnosticCode {
             Self::RotationIgnored => "rotation-ignored",
             Self::EdgeUnrouted => "edge-unrouted",
             Self::LimitExceeded => "limit-exceeded",
+            Self::PageUndecodable => "page-undecodable",
+            Self::MissingId => "missing-id",
+            Self::DuplicateId => "duplicate-id",
+            Self::MissingParent => "missing-parent",
+            Self::ParentCycle => "parent-cycle",
+            Self::InvalidNumber => "invalid-number",
         }
     }
 }

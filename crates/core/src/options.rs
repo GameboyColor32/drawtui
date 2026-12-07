@@ -53,6 +53,9 @@ pub struct Limits {
     pub max_output_cells: u64,
     /// Most search steps the router may spend on one edge (Q8).
     pub max_router_steps_per_edge: u32,
+    /// Most XML nodes (elements, attributes' text, text runs) in the file, or
+    /// in one decompressed page.
+    pub max_xml_nodes: u32,
 }
 
 impl Default for Limits {
@@ -66,6 +69,7 @@ impl Default for Limits {
             max_coordinate: 1_000_000.0,
             max_output_cells: 2_000_000,
             max_router_steps_per_edge: 100_000,
+            max_xml_nodes: 2_000_000,
         }
     }
 }
@@ -124,6 +128,13 @@ impl Limits {
     #[must_use]
     pub fn with_max_router_steps_per_edge(mut self, value: u32) -> Self {
         self.max_router_steps_per_edge = value;
+        self
+    }
+
+    /// Sets [`max_xml_nodes`](Self::max_xml_nodes).
+    #[must_use]
+    pub fn with_max_xml_nodes(mut self, value: u32) -> Self {
+        self.max_xml_nodes = value;
         self
     }
 }
