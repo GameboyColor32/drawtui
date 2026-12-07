@@ -1,0 +1,10 @@
+[package]
+name = "drawtui-core"
+description = "Converts draw.io diagrams into terminal drawings: decoding, layout and the Scene. Not made or endorsed by draw.io Ltd."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

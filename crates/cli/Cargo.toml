@@ -1,0 +1,13 @@
+[package]
+name = "drawtui"
+description = "Render draw.io diagrams in the terminal. Not made or endorsed by draw.io Ltd."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+drawtui-core.workspace = true
+drawtui-png.workspace = true
+drawtui-ratatui.workspace = true
