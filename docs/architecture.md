@@ -284,11 +284,12 @@ drawtui/
   crates/ratatui/        the SceneView widget
   crates/png/
   crates/cli/            the print and view commands
+  tools/wasm-size/       unpublished cdylib that links core for the Wasm size report
   corpus/                one small .drawio file per feature
   fuzz/                  cargo-fuzz targets
 ```
 
-CI runs fmt, clippy (native and wasm32), the tests, a wasm32 build of core and ratatui, a 60-second fuzz run, and reports the core's gzipped Wasm size on each pull request.
+CI runs fmt, clippy (native and wasm32), the tests on stable and the MSRV, a wasm32 build of core and ratatui, a 60-second fuzz run, and reports the core's gzipped Wasm size on each pull request. The size comes from `tools/wasm-size`, built with the `wasm-size` profile: a library built alone for wasm32 produces no `.wasm` file, and one that nothing calls is stripped to nothing, so the probe exports a function that runs `convert` and `raster`.
 
 Wasm rules:
 

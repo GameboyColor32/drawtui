@@ -59,7 +59,7 @@ A workspace that builds everywhere, with every safety net in place before the fi
 
 - [x] Cargo workspace: `drawtui-core`, `drawtui-ratatui`, `drawtui-png` and the `drawtui` binary; edition 2024, MSRV 1.99
 - [x] Public API stubs: `convert`, `raster`, `Scene`, `Grid` and the options types, all `#[non_exhaustive]` (Q11)
-- [ ] CI: fmt, clippy and tests on native; core and widget built for wasm32; gzipped Wasm size reported
+- [x ] CI: fmt, clippy and tests on native; core and widget built for wasm32; gzipped Wasm size reported
 - [ ] Licence files (MIT and Apache-2.0); README stub with the draw.io disclaimer
 - [ ] `corpus/` with a first file, the `insta` snapshot harness, a `cargo-fuzz` target stub
 

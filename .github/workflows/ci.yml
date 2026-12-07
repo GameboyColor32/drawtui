@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fmt:
+    name: fmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --component rustfmt && rustup default stable
+      - run: cargo fmt --all --check
+
+  clippy:
+    name: clippy (native and wasm32)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          rustup toolchain install stable --profile minimal --component clippy --target wasm32-unknown-unknown
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo clippy -p drawtui-core -p drawtui-ratatui --target wasm32-unknown-unknown --locked -- -D warnings
+
+  test:
+    name: test (${{ matrix.toolchain }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # stable, and the MSRV from Cargo.toml's rust-version.
+        toolchain: [stable, "1.99"]
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install ${{ matrix.toolchain }} --profile minimal && rustup default ${{ matrix.toolchain }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.toolchain }}
+      - run: cargo test --workspace --locked
+      - if: matrix.toolchain == 'stable'
+        run: cargo doc --workspace --no-deps --locked
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+  wasm:
+    name: wasm32 build and size
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build -p drawtui-core -p drawtui-ratatui --target wasm32-unknown-unknown --locked
+      - run: cargo build -p drawtui-wasm-size --profile wasm-size --target wasm32-unknown-unknown --locked
+      - name: Report the core's Wasm size
+        run: |
+          wasm=target/wasm32-unknown-unknown/wasm-size/drawtui_wasm_size.wasm
+          raw=$(wc -c < "$wasm")
+          gz=$(gzip -9 -c "$wasm" | wc -c)
+          echo "drawtui-core Wasm: $raw bytes, $gz bytes gzipped"
+          {
+            echo "### drawtui-core Wasm size"
+            echo
+            echo "| Build | Bytes |"
+            echo "| --- | ---: |"
+            echo "| Raw | $raw |"
+            echo "| Gzipped | $gz |"
+            echo
+            echo "From \`tools/wasm-size\`, built with \`--profile wasm-size\`."
+          } >> "$GITHUB_STEP_SUMMARY"
