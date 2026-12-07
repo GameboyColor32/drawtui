@@ -83,3 +83,24 @@ jobs:
             echo
             echo "From \`tools/wasm-size\`, built with \`--profile wasm-size\`."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  fuzz:
+    name: fuzz (60 s)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install nightly --profile minimal && rustup default nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fuzz
+      - run: cargo install cargo-fuzz --locked
+      # New inputs go to the first directory; corpus/ only seeds the run.
+      - run: |
+          mkdir -p fuzz/corpus/convert
+          cargo fuzz run convert fuzz/corpus/convert corpus -- -max_total_time=60
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-artifacts
+          path: fuzz/artifacts
+          if-no-files-found: ignore

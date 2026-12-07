@@ -1,0 +1,6 @@
+---
+source: crates/core/tests/corpus.rs
+expression: render(&input)
+input_file: corpus/rectangle.drawio
+---
+pages: 0

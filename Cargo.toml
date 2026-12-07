@@ -13,6 +13,7 @@ repository = "https://github.com/GameboyColor32/drawtui"
 drawtui-core = { path = "crates/core", version = "0.0.0" }
 drawtui-ratatui = { path = "crates/ratatui", version = "0.0.0" }
 drawtui-png = { path = "crates/png", version = "0.0.0" }
+insta = { version = "1.49.0", features = ["glob"] }
 
 # Size-optimised build for the Wasm size report in CI; see tools/wasm-size.
 [profile.wasm-size]

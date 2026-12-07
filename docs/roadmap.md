@@ -61,7 +61,7 @@ A workspace that builds everywhere, with every safety net in place before the fi
 - [x] Public API stubs: `convert`, `raster`, `Scene`, `Grid` and the options types, all `#[non_exhaustive]` (Q11)
 - [x ] CI: fmt, clippy and tests on native; core and widget built for wasm32; gzipped Wasm size reported
 - [x ] Licence files (MIT and Apache-2.0); README stub with the draw.io disclaimer
-- [ ] `corpus/` with a first file, the `insta` snapshot harness, a `cargo-fuzz` target stub
+- [x ] `corpus/` with a first file, the `insta` snapshot harness, a `cargo-fuzz` target stub
 
 Gate: CI green on native and wasm32.
 
