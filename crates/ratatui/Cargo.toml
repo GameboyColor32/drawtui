@@ -9,3 +9,6 @@ repository.workspace = true
 
 [dependencies]
 drawtui-core.workspace = true
+
+[lints]
+workspace = true

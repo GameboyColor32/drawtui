@@ -233,7 +233,7 @@ pub struct Edge {
 }
 
 pub struct Label { pub rect: Rect, pub lines: Vec<Vec<Span>> } // list markers are part of the text
-pub struct Span { pub text: String, pub style: TextStyle } // bold, italic, underline, strike, fg, link
+pub struct Span { pub text: String, pub style: TextStyle } // modifiers (bold, italic, underline, strike), fg, link
 pub struct Stroke { pub color: Color, pub weight: Weight, pub dashed: bool } // Light | Heavy
 pub enum Color { Default, Rgb(u8, u8, u8) }
 
@@ -247,6 +247,8 @@ pub struct GridCell {
     pub owner: Option<u32>,     // index into scene.items, for hit-testing (Q15)
 }
 ```
+
+The sketch leaves out attributes and derives. Every public type is `#[non_exhaustive]`, including the small ones above. Other crates cannot build such a type with a struct literal, so the value types (`Rect`, `Point`, `Size`) have `new`, `Grid` has `new(width, height)`, and the rest start from `Default` and assign fields. `GridCell` and `TextStyle` share one `Modifiers` bit set, whose bits match draw.io's `fontStyle`.
 
 Before 1.0, breaking changes ship in minor versions, and `schema` is bumped whenever the JSON shape changes.
 

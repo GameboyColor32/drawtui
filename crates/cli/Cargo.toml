@@ -11,3 +11,6 @@ repository.workspace = true
 drawtui-core.workspace = true
 drawtui-png.workspace = true
 drawtui-ratatui.workspace = true
+
+[lints]
+workspace = true
