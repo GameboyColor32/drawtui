@@ -1,0 +1,27 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/malformed-cells.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "m1")
+  model: dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0"
+  cell "0"
+  cell "1" parent "0"
+  cell "2" parent "1" vertex
+    value: "Kept"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 40, y 40, width 120, height 60
+  cell "bad-number" parent "1" vertex
+    value: "Bad x"
+    geometry: x 0, y 40, width 120, height 60
+  diagnostics: 8
+    error[missing-id]: a cell has no id; skipped
+    warning[invalid-number] cell bad-number: x="forty" is not a number; read as 0
+    error[limit-exceeded] cell far: x=1e9 is beyond the coordinate limit of 1000000; skipped
+    error[duplicate-id] cell 2: an earlier cell has the same id; skipped
+    error[missing-parent] cell orphan: parent "nowhere" does not exist; skipped
+    error[missing-parent] cell orphan-child: parent "orphan" was skipped; skipped
+    error[parent-cycle] cell loop-a: its chain of parents loops back to it; skipped
+    error[parent-cycle] cell loop-b: its chain of parents loops back to it; skipped

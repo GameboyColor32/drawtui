@@ -1,0 +1,32 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/object-wrapper.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "o1")
+  model: dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0"
+  cell "0"
+  cell "1" parent "0"
+  cell "2" parent "1" vertex placeholders
+    value: "%name% (%team%)"
+    style: rounded=1; whiteSpace=wrap; html=1
+    geometry: x 40, y 40, width 120, height 60
+    link: "https://example.com/api"
+    property name: "API"
+    property team: "core"
+    property tooltip: "Public entry point"
+  cell "3" parent "1" vertex
+    value: "Legacy wrapper"
+    style: whiteSpace=wrap; html=1
+    geometry: x 200, y 40, width 120, height 60
+    property owner: "ops"
+  cell "4" parent "1" vertex
+    value: "<b>API</b><br>v2"
+    style: text; html=1; align=center
+    geometry: x 40, y 140, width 120, height 60
+  cell "5" parent "1" vertex
+    value: "Ellipse"
+    style: ellipse; whiteSpace=wrap; html=1; fillColor=#dae8fc
+    geometry: x 200, y 140, width 120, height 60

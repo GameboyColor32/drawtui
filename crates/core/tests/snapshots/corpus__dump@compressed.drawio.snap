@@ -1,0 +1,15 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/compressed.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "c1")
+  model: dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0"
+  cell "0"
+  cell "1" parent "0"
+  cell "2" parent "1" vertex
+    value: "Hello, café ☕ 50%"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 40, y 40, width 120, height 60

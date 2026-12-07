@@ -1,0 +1,16 @@
+---
+source: crates/core/tests/corpus.rs
+expression: render_text(input)
+input_file: corpus/malformed-cells.drawio
+---
+pages: 1
+
+== Page-1 (0x0)
+error[missing-id]: a cell has no id; skipped
+warning[invalid-number] cell bad-number: x="forty" is not a number; read as 0
+error[limit-exceeded] cell far: x=1e9 is beyond the coordinate limit of 1000000; skipped
+error[duplicate-id] cell 2: an earlier cell has the same id; skipped
+error[missing-parent] cell orphan: parent "nowhere" does not exist; skipped
+error[missing-parent] cell orphan-child: parent "orphan" was skipped; skipped
+error[parent-cycle] cell loop-a: its chain of parents loops back to it; skipped
+error[parent-cycle] cell loop-b: its chain of parents loops back to it; skipped

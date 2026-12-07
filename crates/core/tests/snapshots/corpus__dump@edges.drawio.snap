@@ -1,0 +1,34 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/edges.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "e1")
+  model: dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0"
+  cell "0"
+  cell "1" parent "0"
+  cell "a" parent "1" vertex
+    value: "A"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 40, y 40, width 80, height 40
+  cell "b" parent "1" vertex
+    value: "B"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 240, y 160, width 80, height 40
+  cell "e1" parent "1" edge source "a" target "b"
+    value: "calls"
+    style: edgeStyle=orthogonalEdgeStyle; rounded=0; html=1; endArrow=block
+    geometry: x 0, y 0, width 0, height 0, relative
+    points: (180, 60) (180, 180)
+  cell "e1-label" parent "e1" vertex
+    value: "sync"
+    style: edgeLabel; html=1; align=center
+    geometry: x -0.2, y 0, width 0, height 0, relative
+    offset: (0, -10)
+  cell "e2" parent "1" edge
+    style: endArrow=none; dashed=1; html=1
+    geometry: x 0, y 0, width 50, height 50, relative
+    source point: (40, 240)
+    target point: (160, 240)
