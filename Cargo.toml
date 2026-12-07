@@ -1,0 +1,29 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "tools/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/GameboyColor32/drawtui"
+
+[workspace.dependencies]
+drawtui-core = { path = "crates/core", version = "0.0.0" }
+drawtui-ratatui = { path = "crates/ratatui", version = "0.0.0" }
+drawtui-png = { path = "crates/png", version = "0.0.0" }
+insta = { version = "1.49.0", features = ["glob"] }
+
+# Size-optimised build for the Wasm size report in CI; see tools/wasm-size.
+[profile.wasm-size]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
