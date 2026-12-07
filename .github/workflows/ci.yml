@@ -97,7 +97,7 @@ jobs:
       # New inputs go to the first directory; corpus/ only seeds the run.
       - run: |
           mkdir -p fuzz/corpus/convert
-          cargo fuzz run convert fuzz/corpus/convert corpus -- -max_total_time=60
+          cargo fuzz run convert fuzz/corpus/convert corpus -- -max_total_time=60 -dict=fuzz/drawio.dict
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
