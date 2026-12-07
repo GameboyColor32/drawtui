@@ -41,7 +41,7 @@ Each arrow is a dependency. The gate that closes each phase is listed under it b
 | Phase | Needs | Deliverable | Status |
 | --- | --- | --- | --- |
 | 0. Skeleton | nothing | A workspace that builds on native and wasm32 | Done |
-| 1. Decode and parse | 0 | `drawtui dump FILE` lists each page's cells | Not started |
+| 1. Decode and parse | 0 | `drawtui dump FILE` lists each page's cells | In progress |
 | 2. Resolve | 1 | `drawtui dump --model` prints the resolved diagram | Not started |
 | 3. Boxes on screen | 2 | `drawtui FILE` prints boxes, labels and colours | Not started |
 | 4. Connections | 3 | Complete diagrams, with lines and arrows routed around boxes | Not started |
@@ -69,13 +69,13 @@ Gate: CI green on native and wasm32.
 
 Any `.drawio` or `.drawio.svg` file becomes a list of cells, or a clear error.
 
-- [ ] Container sniffing: `<mxfile>`, a bare `<mxGraphModel>`, the `content` attribute of a `.drawio.svg` (Q3)
-- [ ] Compressed pages: base64, raw inflate, URL-decoding, under size limits
-- [ ] `roxmltree` parse into `Document`: cells, geometry, points, `<object>` wrappers, split style strings
-- [ ] `Limits` and their diagnostics; duplicate ids, missing parents, parent cycles
-- [ ] `drawtui dump FILE`
-- [ ] Fuzz target over decode and parse
-- [ ] Corpus: plain, compressed, SVG, multi-page and malformed files
+- [x] Container sniffing: `<mxfile>`, a bare `<mxGraphModel>`, the `content` attribute of a `.drawio.svg` (Q3)
+- [x] Compressed pages: base64, raw inflate, URL-decoding, under size limits
+- [x] `roxmltree` parse into `Document`: cells, geometry, points, `<object>` wrappers, split style strings
+- [x] `Limits` and their diagnostics; duplicate ids, missing parents, parent cycles
+- [x] `drawtui dump FILE`
+- [x] Fuzz target over decode and parse
+- [x] Corpus: plain, compressed, SVG, multi-page and malformed files
 
 Gate: every corpus file parses, and a 10-minute fuzz run finds no panic.
 

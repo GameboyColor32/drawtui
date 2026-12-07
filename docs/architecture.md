@@ -116,7 +116,7 @@ Each stage degrades instead of failing. Only undecodable input is an error; ever
 
 ### parse
 
-- Uses `roxmltree`, which refuses DTDs by default, so entities are never expanded.
+- Uses `roxmltree`, so entities are never expanded: a DTD is accepted only when the text contains no `<!ENTITY`, the only way to declare one. draw.io's SVG exports carry a `<!DOCTYPE svg PUBLIC ...>` naming the external SVG DTD, which is never loaded. The check covers the whole text, comments included, so no quoting trick can hide a declaration.
 - Reads each `mxCell` (id, parent, value, style, vertex, edge, source, target, visible), its `mxGeometry` (x, y, width, height, relative) and its `mxPoint` children (source and target points, waypoints, offset).
 - `<object>` and `<UserObject>` wrappers carry the label and custom properties.
 - Splits style strings: leading tokens without `=` are named styles (`text`, `ellipse`, `swimlane`); the rest are `key=value` pairs.
@@ -151,11 +151,13 @@ Edges route in document order with fixed tie-breaks, so the result is determinis
 
 ### Diagnostics
 
-`Diagnostic { severity, code, cell_id, message }`, with stable codes such as `shape-fallback`, `label-truncated`, `rotation-ignored`, `edge-unrouted` and `limit-exceeded`. The CLI prints a one-line count to stderr, and the full list with `--diagnostics`.
+`Diagnostic { severity, code, cell_id, message }`, with stable codes such as `shape-fallback`, `label-truncated`, `rotation-ignored`, `edge-unrouted` and `limit-exceeded`. Decode and parse add `page-undecodable`, `missing-id`, `duplicate-id`, `missing-parent`, `parent-cycle` and `invalid-number`. Severity is `Warning` when an element is drawn differently, and `Error` when it is missing from the output; the conversion succeeds either way. The CLI prints a one-line count to stderr, and the full list with `--diagnostics`.
 
 ## Data model and public API
 
 The public surface is two functions, `convert` and `raster`, plus the `Scene` and `Grid` types and their options (Q11). `Model` and `Document` stay internal, each in its own module, so a later release can open them without redesign. Every public struct and enum is `#[non_exhaustive]`, so fields, variants and settings can be added without breaking users; options are built from `Default` plus setters. Public types derive `serde` behind a `serde` feature and use `Vec` rather than maps, so order is stable.
+
+One function sits outside that promise: `dump`, `#[doc(hidden)]`, returns the parsed cells as text for `drawtui dump`. It returns text rather than `Document`, so the CLI can list what was parsed while `Document` stays internal, and its format may change in any release. Phase 2's `dump --model` follows the same pattern.
 
 ```rust
 // Public. Pure: no I/O, no clock, no randomness.
@@ -331,7 +333,7 @@ The same bytes and options give byte-identical output on every platform: stable 
 
 ### Limits
 
-`Limits` is on by default. It caps input bytes, decompressed bytes, pages, cells per page, nesting depth, coordinate size, output cells and router work per edge. Size limits fail the decode; per-cell limits skip the cell with a diagnostic. The core never opens a network connection.
+`Limits` is on by default. It caps input bytes, decompressed bytes, pages, XML nodes, cells per page, nesting depth, coordinate size, output cells and router work per edge. Size limits fail the decode; per-cell limits skip the cell with a diagnostic. The core never opens a network connection.
 
 ### Testing
 
