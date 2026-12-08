@@ -84,3 +84,91 @@ fn no_arguments_prints_help_and_exits_2() {
     assert_eq!(out.status.code(), Some(2));
     assert!(text(&out.stderr).contains("Usage"));
 }
+
+#[test]
+fn prints_a_diagram_as_plain_text_when_piped() {
+    let path = corpus("rectangle.drawio");
+    let out = run(&["--glyphs", "ascii", path.to_str().unwrap()]);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    let stdout = text(&out.stdout);
+    assert!(stdout.starts_with("+-------------+\n"), "{stdout}");
+    assert!(stdout.contains("Hello"), "{stdout}");
+    assert!(!stdout.contains('\x1b'), "{stdout}");
+    assert_eq!(text(&out.stderr), "");
+}
+
+#[test]
+fn color_always_writes_escape_sequences() {
+    let path = corpus("colours.drawio");
+    let out = Command::new(BIN)
+        .args(["--color", "always", path.to_str().unwrap()])
+        .env("COLORTERM", "truecolor")
+        .output()
+        .expect("drawtui runs");
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    assert!(
+        text(&out.stdout).contains(";48;2;"),
+        "{}",
+        text(&out.stdout)
+    );
+    let out = run(&[
+        "--color",
+        "always",
+        "--format",
+        "text",
+        path.to_str().unwrap(),
+    ]);
+    assert!(!text(&out.stdout).contains('\x1b'));
+}
+
+#[test]
+fn page_picks_one_page_or_all() {
+    let path = corpus("colours.drawio");
+    let out = run(&["--page", "2", path.to_str().unwrap()]);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    assert!(!text(&out.stdout).contains("== "));
+    let out = run(&["--page", "all", path.to_str().unwrap()]);
+    let stdout = text(&out.stdout);
+    for title in ["== Auto ==\n", "\n\n== Simple ==\n", "== None ==\n"] {
+        assert!(stdout.contains(title), "{stdout}");
+    }
+    let out = run(&["--page", "4", path.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(text(&out.stderr).contains("has 3 pages; there is no page 4"));
+    let out = run(&["--page", "0", path.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
+fn diagnostics_are_counted_or_listed() {
+    let path = corpus("shapes.drawio");
+    let out = run(&[path.to_str().unwrap()]);
+    assert_eq!(
+        text(&out.stderr),
+        "drawtui: 4 warnings; --diagnostics lists them\n"
+    );
+    let out = run(&["--diagnostics", path.to_str().unwrap()]);
+    let stderr = text(&out.stderr);
+    assert_eq!(stderr.lines().count(), 4, "{stderr}");
+    assert!(
+        stderr.starts_with("warning[shape-fallback] cell rhombus"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn max_width_narrows_the_drawing() {
+    let path = corpus("html-labels.drawio");
+    let widest = |args: &[&str]| {
+        let out = run(args);
+        assert!(out.status.success(), "{}", text(&out.stderr));
+        text(&out.stdout)
+            .lines()
+            .map(|line| line.chars().count())
+            .max()
+            .unwrap_or(0)
+    };
+    let file = path.to_str().unwrap();
+    assert!(widest(&[file]) > 60);
+    assert!(widest(&["--max-width", "60", file]) <= 60);
+}
