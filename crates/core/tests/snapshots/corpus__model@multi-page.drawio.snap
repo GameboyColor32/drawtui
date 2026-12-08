@@ -1,0 +1,28 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/multi-page.drawio
+---
+pages: 3
+
+page 1 of 3: "Overview" (id "p1")
+  adaptive colours: auto, no background
+  vertex "2" rect at (40, 40) size 120x60
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Inline page"
+
+page 2 of 3: "Détails" (id "p2")
+  adaptive colours: auto, no background
+  vertex "2" rect at (40, 40) size 120x60
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Compressed page"
+
+page 3 of 3: "Empty" (id "p3")
+  adaptive colours: auto, no background
+  nothing drawn

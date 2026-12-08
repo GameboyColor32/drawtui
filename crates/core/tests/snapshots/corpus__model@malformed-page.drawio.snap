@@ -1,0 +1,33 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/malformed-page.drawio
+---
+pages: 4
+
+page 1 of 4: "Good" (id "g1")
+  adaptive colours: auto, no background
+  vertex "2" rect at (40, 40) size 120x60
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Still here"
+
+page 2 of 4: "Bad base64" (id "g2")
+  adaptive colours: auto, no background
+  nothing drawn
+  diagnostics: 1
+    error[page-undecodable]: compressed page is not valid base64
+
+page 3 of 4: "Bad deflate" (id "g3")
+  adaptive colours: auto, no background
+  nothing drawn
+  diagnostics: 1
+    error[page-undecodable]: compressed page is not valid deflate data
+
+page 4 of 4: "Not a model" (id "g4")
+  adaptive colours: auto, no background
+  nothing drawn
+  diagnostics: 1
+    error[page-undecodable]: page is a <svg>, not an <mxGraphModel>

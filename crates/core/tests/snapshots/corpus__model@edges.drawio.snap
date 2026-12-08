@@ -1,0 +1,36 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/edges.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "e1")
+  adaptive colours: auto, no background
+  vertex "a" rect at (40, 40) size 80x40
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "A"
+  vertex "b" rect at (240, 160) size 80x40
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "B"
+  edge "e1"
+    source: vertex "a"
+    target: vertex "b"
+    waypoints: (180, 60) (180, 180)
+    line: default, width 1
+    markers: none at the start, arrow at the end
+    label "e1" along 0, across 0, offset (0, 0): center, middle
+      | "calls"
+    label "e1-label" along -0.2, across 0, offset (0, -10): center, top
+      | "sync"
+  edge "e2"
+    source: point (40, 240)
+    target: point (160, 240)
+    line: default, width 1, dashed
+    markers: none at the start, none at the end
