@@ -17,15 +17,23 @@
 //!   <mxCell id="2" value="API" vertex="1" parent="1">
 //!     <mxGeometry x="0" y="0" width="80" height="40" as="geometry"/>
 //!   </mxCell>
+//!   <mxCell id="3" value="DB" vertex="1" parent="1">
+//!     <mxGeometry x="160" y="0" width="80" height="40" as="geometry"/>
+//!   </mxCell>
+//!   <mxCell id="4" edge="1" parent="1" source="2" target="3">
+//!     <mxGeometry relative="1" as="geometry"/>
+//!   </mxCell>
 //! </root></mxGraphModel></diagram></mxfile>"#;
 //! let pages = convert(input, &Options::default())?;
 //! let grid = raster(&pages[0].scene, &RasterOptions::default().with_glyphs(GlyphProfile::Ascii));
-//! assert_eq!(write_text(&grid), "+--------+\n|  API   |\n+--------+\n");
+//! assert_eq!(
+//!     write_text(&grid),
+//!     "+--------+          +--------+\n\
+//!      |  API   +--------->|   DB   |\n\
+//!      +--------+          +--------+\n"
+//! );
 //! # Ok::<(), drawtui_core::DecodeError>(())
 //! ```
-//!
-//! Edges are not drawn yet: routing comes in a later release of the
-//! pipeline, so each Scene holds only nodes for now.
 //!
 //! Not made or endorsed by draw.io Ltd.
 

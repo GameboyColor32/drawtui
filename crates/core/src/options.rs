@@ -51,7 +51,9 @@ pub struct Limits {
     pub max_coordinate: f64,
     /// Most cells (columns times rows) in one page's output.
     pub max_output_cells: u64,
-    /// Most search steps the router may spend on one edge (Q8).
+    /// Most search steps the router may spend on one edge (Q8). A page may
+    /// spend 32 times this in all. An edge with no route within either is
+    /// drawn straight, with an `edge-unrouted` diagnostic.
     pub max_router_steps_per_edge: u32,
     /// Most XML nodes (elements, attributes' text, text runs) in the file, or
     /// in one decompressed page.

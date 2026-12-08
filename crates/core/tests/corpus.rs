@@ -2,7 +2,8 @@
 //! the cells as parsed; `model`, the diagram as resolved, with the
 //! diagnostics of parse and resolve; and `render_unicode`, `render_ascii`
 //! and `render_latin1box`, the text writer's output in each glyph profile.
-//! The colours file also gets ANSI snapshots.
+//! The colours file also gets ANSI snapshots, and every file is checked for
+//! lines that pass through boxes.
 //!
 //! Review changes with `cargo insta review`, or accept every change with
 //! `INSTA_UPDATE=always cargo test`.
@@ -10,8 +11,8 @@
 use std::fmt::Write as _;
 
 use drawtui_core::{
-    ColorDepth, GlyphProfile, Options, RasterOptions, Theme, convert, raster, write_ansi,
-    write_text,
+    ColorDepth, DiagnosticCode, GlyphProfile, Item, Options, Point, RasterOptions, Rect, Theme,
+    convert, raster, write_ansi, write_text,
 };
 
 /// Calls `check` on every corpus file, with snapshots named after the file.
@@ -29,6 +30,97 @@ fn each_corpus_file(check: impl Fn(&[u8])) {
             check(&input);
         });
     });
+}
+
+/// The phase 4 gate: no line passes through a box or a label, except the
+/// containers around its own ends, and every edge routes within the
+/// router's work cap.
+#[test]
+fn no_line_crosses_a_box() {
+    each_corpus_file(|input| {
+        let Ok(pages) = convert(input, &Options::default()) else {
+            return;
+        };
+        for page in &pages {
+            let scene = &page.scene;
+            for d in &scene.diagnostics {
+                assert_ne!(d.code, DiagnosticCode::EdgeUnrouted, "{}: {d}", page.name);
+            }
+            // What blocks a line: a box, or the label of a node without one.
+            let mut blocks: Vec<(&str, Rect)> = Vec::new();
+            for item in &scene.items {
+                if let Item::Node(node) = item {
+                    if node.border.is_some() || node.fill.is_some() {
+                        blocks.push((&node.id, node.rect));
+                    }
+                    if let Some(label) = &node.label {
+                        blocks.push((&node.id, label.rect));
+                    }
+                }
+            }
+            for item in &scene.items {
+                let Item::Edge(edge) = item else { continue };
+                let cells = path_cells(&edge.path);
+                let (Some(&first), Some(&last)) = (cells.first(), cells.last()) else {
+                    continue;
+                };
+                let ends = [edge.source.as_deref(), edge.target.as_deref()];
+                for &cell in &cells[1..cells.len().saturating_sub(1)] {
+                    for &(id, rect) in &blocks {
+                        let around_an_end = !ends.contains(&Some(id))
+                            && (inside(rect, first) || inside(rect, last));
+                        assert!(
+                            !inside(rect, cell) || around_an_end,
+                            "{}: edge {} passes through {id} at {cell:?}",
+                            page.name,
+                            edge.id
+                        );
+                    }
+                }
+            }
+        }
+    });
+}
+
+fn inside(rect: Rect, p: Point) -> bool {
+    p.x >= rect.x
+        && p.y >= rect.y
+        && u32::from(p.x) < u32::from(rect.x) + u32::from(rect.width)
+        && u32::from(p.y) < u32::from(rect.y) + u32::from(rect.height)
+}
+
+/// Every cell of a path given by its corners.
+fn path_cells(path: &[Point]) -> Vec<Point> {
+    let mut cells: Vec<Point> = Vec::new();
+    for &corner in path {
+        let Some(&last) = cells.last() else {
+            cells.push(corner);
+            continue;
+        };
+        assert!(
+            last.x == corner.x || last.y == corner.y,
+            "a diagonal step from {last:?} to {corner:?}"
+        );
+        let mut at = last;
+        while at != corner {
+            at.x = if corner.x > at.x {
+                at.x + 1
+            } else if corner.x < at.x {
+                at.x - 1
+            } else {
+                at.x
+            };
+            at.y = if corner.y > at.y {
+                at.y + 1
+            } else if corner.y < at.y {
+                at.y - 1
+            } else {
+                at.y
+            };
+            cells.push(at);
+        }
+    }
+    cells
 }
 
 #[test]

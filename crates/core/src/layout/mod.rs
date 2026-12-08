@@ -2,23 +2,30 @@
 //!
 //! Each axis is fitted on its own (see [`fit`]): x first, so labels can wrap
 //! to the final widths, then y, with each box needing as many rows as its
-//! wrapped label has lines. When `max_width` is set and the page is wider,
-//! or the page breaks a size limit, the fit is retried more compactly:
-//! empty space scaled down further, then every band one cell, then labels
-//! wrapped at every word, then labels cut, with a diagnostic.
+//! wrapped label has lines. Edge waypoints and loose ends are fitted with
+//! the boxes, as points. When `max_width` is set and the page is wider, or
+//! the page breaks a size limit, the fit is retried more compactly: empty
+//! space scaled down further, then every band one cell, then labels wrapped
+//! at every word, then labels cut, with a diagnostic.
 //!
-//! Edges are not laid out yet: routing is phase 4.
+//! Edges are laid out once the nodes are placed (see [`edges`]).
 
+mod edges;
 mod fit;
+mod route;
 #[cfg(test)]
 mod tests;
 pub(crate) mod text;
 
-use crate::resolve::model::{self, Model, Vertex, VertexKind};
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::parse::PxPoint;
+use crate::resolve::model::{self, End, Model, Vertex, VertexKind};
 use crate::{
     Align, Color, Diagnostic, DiagnosticCode, Fit, Item, Label, LayoutOptions, Limits, Node,
-    NodeKind, Rect, Scene, Severity, Size, Span, Stroke, Weight,
+    NodeKind, Rect, Scene, Severity, Size, Span, Stroke,
 };
+use edges::EdgePoints;
 use fit::{Extent, Fitted, Scale};
 
 /// Pixels per column for the compress fit before any growth: the 8×16 px
@@ -52,6 +59,14 @@ pub(crate) mod color {
     }
 }
 
+/// What a Model item becomes.
+#[derive(Clone, Copy)]
+enum Slot {
+    Box,
+    Edge,
+    Nothing,
+}
+
 /// Lays out one page. The Scene's diagnostics are left empty; the second
 /// value holds layout's own.
 pub(crate) fn layout(
@@ -59,34 +74,87 @@ pub(crate) fn layout(
     opts: &LayoutOptions,
     limits: &Limits,
 ) -> (Scene, Vec<Diagnostic>) {
-    let boxes: Vec<Shape> = model
+    // An edge with neither a line nor a label shows nothing.
+    let shows = |e: &model::Edge| e.stroke.is_some() || !e.labels.is_empty();
+    let edges: Vec<&model::Edge> = model
         .items
         .iter()
         .filter_map(|item| match item {
-            model::Item::Vertex(v) => Shape::new(v),
-            model::Item::Edge(_) => None,
+            model::Item::Edge(e) if shows(e) => Some(e),
+            _ => None,
         })
         .collect();
+    // A vertex an edge ends on is fitted even when it draws nothing, such as
+    // a group, so the edge has somewhere to end.
+    let terminals: BTreeSet<&str> = edges
+        .iter()
+        .flat_map(|e| [&e.source, &e.target])
+        .filter_map(|end| match end {
+            End::Vertex { id, .. } => Some(id.as_str()),
+            _ => None,
+        })
+        .collect();
+    let mut boxes = Vec::new();
+    let mut box_of = BTreeMap::new();
+    let mut slots = Vec::with_capacity(model.items.len());
+    for item in &model.items {
+        let slot = match item {
+            model::Item::Vertex(v) => {
+                let shape = Shape::new(v)
+                    .or_else(|| terminals.contains(v.id.as_str()).then(|| Shape::ghost(v)));
+                match shape {
+                    Some(shape) => {
+                        box_of.insert(v.id.as_str(), boxes.len());
+                        boxes.push(shape);
+                        Slot::Box
+                    }
+                    None => Slot::Nothing,
+                }
+            }
+            model::Item::Edge(e) if shows(e) => Slot::Edge,
+            model::Item::Edge(_) => Slot::Nothing,
+        };
+        slots.push(slot);
+    }
+    let parents = parents(model, &boxes, &box_of);
+    let mut points = Vec::new();
+    let edge_points: Vec<EdgePoints> = edges
+        .iter()
+        .map(|e| EdgePoints::collect(e, &mut points))
+        .collect();
+
     let settings = Settings::new(opts);
     let mut diagnostics = Vec::new();
-    let placed = choose(&boxes, &settings, opts.max_width, limits, &mut diagnostics);
+    let placed = choose(
+        &boxes,
+        &points,
+        &settings,
+        opts.max_width,
+        limits,
+        &mut diagnostics,
+    );
     let background = model.background.map_or(Color::Default, color::from_paint);
     let Some(placed) = placed else {
         return (scene(Size::default(), background, Vec::new()), diagnostics);
     };
-    let size = Size::new(to_u16(placed.width), to_u16(placed.height));
-    let mut items = Vec::with_capacity(boxes.len());
+    let rects: Vec<Rect> = placed.boxes.iter().map(|p| cell_rect(p.x, p.y)).collect();
     let budget = limits.max_output_cells.saturating_mul(PAINT_FACTOR);
     let mut painted = 0_u64;
     let mut left_out = 0_usize;
+    let mut nodes = Vec::with_capacity(boxes.len());
     for (b, p) in boxes.iter().zip(placed.boxes) {
+        if !b.drawn {
+            nodes.push(None);
+            continue;
+        }
         let area = (p.x.1 - p.x.0).saturating_mul(p.y.1 - p.y.0);
         painted = painted.saturating_add(area);
         if painted > budget {
             left_out += 1;
+            nodes.push(None);
             continue;
         }
-        items.push(Item::Node(b.node(p, &mut diagnostics)));
+        nodes.push(Some(b.node(p, &mut diagnostics)));
     }
     if left_out > 0 {
         diagnostics.push(Diagnostic::new(
@@ -99,7 +167,88 @@ pub(crate) fn layout(
             ),
         ));
     }
+
+    let routed = edges::lay_out(
+        &edges::Input {
+            edges: &edges,
+            points: &edge_points,
+            cells: &placed.points,
+            boxes: &boxes,
+            box_of: &box_of,
+            parents: &parents,
+            rects: &rects,
+            nodes: &nodes,
+            size: (placed.width, placed.height),
+            max_width: opts.max_width,
+            settings: &settings,
+            limits,
+        },
+        &mut diagnostics,
+    );
+    let mut nodes = nodes.into_iter();
+    let mut laid_out = routed.edges.into_iter();
+    let mut items = Vec::with_capacity(slots.len());
+    for slot in slots {
+        match slot {
+            Slot::Box => {
+                if let Some(mut node) = nodes.next().flatten() {
+                    shift(&mut node, routed.shift);
+                    items.push(Item::Node(node));
+                }
+            }
+            Slot::Edge => {
+                if let Some(edge) = laid_out.next().flatten() {
+                    items.push(Item::Edge(edge));
+                }
+            }
+            Slot::Nothing => {}
+        }
+    }
+    let size = Size::new(to_u16(routed.size.0), to_u16(routed.size.1));
     (scene(size, background, items), diagnostics)
+}
+
+/// Moves a node right by `dx` and down by `dy`.
+fn shift(node: &mut Node, (dx, dy): (u16, u16)) {
+    let by = |r: &mut Rect| {
+        r.x = r.x.saturating_add(dx);
+        r.y = r.y.saturating_add(dy);
+    };
+    by(&mut node.rect);
+    if let Some(label) = &mut node.label {
+        by(&mut label.rect);
+    }
+    if let NodeKind::Swimlane { header } = &mut node.kind {
+        by(header);
+    }
+}
+
+/// Each box's nearest enclosing box, through any vertices between them that
+/// were not fitted.
+fn parents(model: &Model, boxes: &[Shape], box_of: &BTreeMap<&str, usize>) -> Vec<Option<usize>> {
+    let vertices: BTreeMap<&str, &Vertex> = model
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            model::Item::Vertex(v) => Some((v.id.as_str(), v)),
+            model::Item::Edge(_) => None,
+        })
+        .collect();
+    boxes
+        .iter()
+        .map(|b| {
+            let mut current = b.vertex.parent.as_deref();
+            // Parse removed every cycle; the bound is a second guard.
+            for _ in 0..=vertices.len() {
+                let id = current?;
+                if let Some(&i) = box_of.get(id) {
+                    return Some(i);
+                }
+                current = vertices.get(id).and_then(|v| v.parent.as_deref());
+            }
+            None
+        })
+        .collect()
 }
 
 fn scene(size: Size, background: Color, items: Vec<Item>) -> Scene {
@@ -179,6 +328,7 @@ struct Attempt {
 /// diagnostic says so.
 fn choose(
     boxes: &[Shape],
+    points: &[PxPoint],
     settings: &Settings,
     max_width: Option<u16>,
     limits: &Limits,
@@ -202,7 +352,7 @@ fn choose(
     };
     let fits =
         |p: &Placed| within_limits(p) && max_width.is_none_or(|max| p.width <= u64::from(max));
-    let first = place(boxes, settings, base);
+    let first = place(boxes, points, settings, base);
     if fits(&first) {
         return Some(first);
     }
@@ -235,7 +385,7 @@ fn choose(
         });
     }
     for attempt in attempts {
-        let placed = place(boxes, settings, attempt);
+        let placed = place(boxes, points, settings, attempt);
         if fits(&placed) {
             return Some(placed);
         }
@@ -246,7 +396,7 @@ fn choose(
         needs: Needs::Capped(cap),
         ..compact
     };
-    let smallest = place(boxes, settings, capped(0));
+    let smallest = place(boxes, points, settings, capped(0));
     if !fits(&smallest) {
         if !within_limits(&smallest) {
             diagnostics.push(Diagnostic::new(
@@ -277,7 +427,7 @@ fn choose(
     let mut best = smallest;
     while lo < hi {
         let mid = lo + (hi - lo).div_ceil(2);
-        let placed = place(boxes, settings, capped(mid));
+        let placed = place(boxes, points, settings, capped(mid));
         if fits(&placed) {
             lo = mid;
             best = placed;
@@ -305,6 +455,9 @@ struct Shape<'a> {
     widest_line: u64,
     widest_word: u64,
     header: Option<Header>,
+    /// Whether the box becomes a node; a ghost only gives an edge somewhere
+    /// to end.
+    drawn: bool,
 }
 
 /// A swimlane's header, in pixels from the lane's edge.
@@ -321,15 +474,7 @@ impl<'a> Shape<'a> {
         if vertex.stroke.is_none() && vertex.fill.is_none() && vertex.label.is_none() && !image {
             return None;
         }
-        let mut border = vertex.stroke.map(|line| Stroke {
-            color: color::from_paint(line.color),
-            weight: if line.width >= 3.0 {
-                Weight::Heavy
-            } else {
-                Weight::Light
-            },
-            dashed: line.dashed,
-        });
+        let mut border = vertex.stroke.map(edges::stroke);
         if image {
             let mut dashed = border.unwrap_or_default();
             dashed.dashed = true;
@@ -396,7 +541,28 @@ impl<'a> Shape<'a> {
             widest_line: widest_line as u64,
             widest_word: widest_word as u64,
             header,
+            drawn: true,
         })
+    }
+
+    /// A box for a vertex that draws nothing but that an edge ends on.
+    fn ghost(vertex: &'a Vertex) -> Self {
+        Self {
+            vertex,
+            kind: NodeKind::Text,
+            border: None,
+            fill: None,
+            lines: Vec::new(),
+            wrap: false,
+            align: Align::Center,
+            vertical: model::VerticalAlign::Middle,
+            inset_x: 0,
+            inset_y: 0,
+            widest_line: 0,
+            widest_word: 0,
+            header: None,
+            drawn: false,
+        }
     }
 
     fn border_cells(&self) -> u64 {
@@ -577,6 +743,8 @@ struct Placed {
     width: u64,
     height: u64,
     boxes: Vec<PlacedBox>,
+    /// The cell each point landed in.
+    points: Vec<(u64, u64)>,
 }
 
 /// Where one box landed, in cells: the box, the part holding its label
@@ -590,7 +758,7 @@ struct PlacedBox {
 }
 
 /// Fits the page once: x, then wrapping, then y.
-fn place(boxes: &[Shape], settings: &Settings, attempt: Attempt) -> Placed {
+fn place(boxes: &[Shape], points: &[PxPoint], settings: &Settings, attempt: Attempt) -> Placed {
     let needs = attempt.needs;
     let mut extents = Vec::with_capacity(boxes.len() + 1);
     let mut first_x = Vec::with_capacity(boxes.len());
@@ -598,10 +766,12 @@ fn place(boxes: &[Shape], settings: &Settings, attempt: Attempt) -> Placed {
         first_x.push(extents.len());
         b.x_extents(needs, &mut extents);
     }
+    let point_xs: Vec<f64> = points.iter().map(|p| p.x).collect();
     let Fitted {
         ranges: xs,
+        points: point_xs,
         total: width,
-    } = fit::fit(&extents, settings.snap, attempt.x);
+    } = fit::fit(&extents, &point_xs, settings.snap, attempt.x);
 
     // Wrap each label to the columns it got. Words wider than a line are
     // broken only while every label still fits whole.
@@ -632,10 +802,12 @@ fn place(boxes: &[Shape], settings: &Settings, attempt: Attempt) -> Placed {
         first_y.push(extents.len());
         b.y_extents(lines.len(), needs, &mut extents);
     }
+    let point_ys: Vec<f64> = points.iter().map(|p| p.y).collect();
     let Fitted {
         ranges: ys,
+        points: point_ys,
         total: height,
-    } = fit::fit(&extents, settings.snap, attempt.y);
+    } = fit::fit(&extents, &point_ys, settings.snap, attempt.y);
 
     let placed = boxes
         .iter()
@@ -659,5 +831,6 @@ fn place(boxes: &[Shape], settings: &Settings, attempt: Attempt) -> Placed {
         width,
         height,
         boxes: placed,
+        points: point_xs.into_iter().zip(point_ys).collect(),
     }
 }

@@ -85,7 +85,9 @@ pub enum DiagnosticCode {
     LabelTruncated,
     /// A rotation other than 0 was ignored.
     RotationIgnored,
-    /// No route was found for an edge within the work cap.
+    /// No route around the shapes was found for an edge within the
+    /// router's work cap, so it was drawn straight through them; or the
+    /// edge it joins has no route, so it was skipped.
     EdgeUnrouted,
     /// A per-cell limit was hit and the cell skipped.
     LimitExceeded,
@@ -116,6 +118,9 @@ pub enum DiagnosticCode {
     /// [`LayoutOptions::max_width`](crate::LayoutOptions::max_width) allows,
     /// even with its labels cut; it is drawn wider.
     WidthExceeded,
+    /// An edge label found no free cells near its place on the route and
+    /// was left out.
+    LabelDropped,
 }
 
 impl DiagnosticCode {
@@ -139,6 +144,7 @@ impl DiagnosticCode {
             Self::MissingTerminal => "missing-terminal",
             Self::UnsupportedParent => "unsupported-parent",
             Self::WidthExceeded => "width-exceeded",
+            Self::LabelDropped => "label-dropped",
         }
     }
 }
