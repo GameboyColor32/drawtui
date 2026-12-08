@@ -30,6 +30,10 @@ struct Cli {
 enum Command {
     /// List each page's cells as parsed, with diagnostics.
     Dump {
+        /// List the resolved diagram instead: absolute geometry, shapes,
+        /// colours, styled labels and edge ends.
+        #[arg(long)]
+        model: bool,
         /// A .drawio or .drawio.svg file, or - for stdin.
         file: PathBuf,
     },
@@ -38,7 +42,7 @@ enum Command {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     match (cli.command, cli.file) {
-        (Some(Command::Dump { file }), _) => dump(&file),
+        (Some(Command::Dump { model, file }), _) => dump(&file, model),
         (None, Some(_)) => {
             eprintln!(
                 "drawtui: printing a diagram is not written yet; `drawtui dump FILE` lists its cells"
@@ -50,7 +54,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn dump(path: &Path) -> ExitCode {
+fn dump(path: &Path, model: bool) -> ExitCode {
     let opts = Options::default();
     let input = match read_input(path, &opts.limits) {
         Ok(input) => input,
@@ -59,7 +63,12 @@ fn dump(path: &Path) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    match drawtui_core::dump(&input, &opts) {
+    let listing = if model {
+        drawtui_core::dump_model(&input, &opts)
+    } else {
+        drawtui_core::dump(&input, &opts)
+    };
+    match listing {
         Ok(text) => {
             // A closed pipe, as with `| head`, is not an error worth reporting.
             let _ = io::stdout().lock().write_all(text.as_bytes());

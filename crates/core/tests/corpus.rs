@@ -1,5 +1,7 @@
-//! Snapshot harness over `corpus/`. Each file gets two snapshots: `dump`, the
-//! cells as parsed, and `render`, what `convert` and `raster` make of it.
+//! Snapshot harness over `corpus/`. Each file gets three snapshots: `dump`,
+//! the cells as parsed; `model`, the diagram as resolved, with the
+//! diagnostics of parse and resolve; and `render`, what `convert` and
+//! `raster` make of it.
 //!
 //! Review changes with `cargo insta review`, or accept every change with
 //! `INSTA_UPDATE=always cargo test`.
@@ -29,6 +31,17 @@ fn each_corpus_file(check: impl Fn(&[u8])) {
 fn dump() {
     each_corpus_file(|input| {
         let text = match drawtui_core::dump(input, &Options::default()) {
+            Ok(text) => text,
+            Err(err) => format!("error: {err}\n"),
+        };
+        insta::assert_snapshot!(text);
+    });
+}
+
+#[test]
+fn model() {
+    each_corpus_file(|input| {
+        let text = match drawtui_core::dump_model(input, &Options::default()) {
             Ok(text) => text,
             Err(err) => format!("error: {err}\n"),
         };

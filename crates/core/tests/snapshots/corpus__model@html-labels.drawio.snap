@@ -1,0 +1,122 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/html-labels.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "h1")
+  adaptive colours: auto, no background
+  vertex "emphasis" rect at (40, 40) size 160x80
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "bold"[bold] " " "strong"[bold] " " "italic"[italic] " " "em"[italic] " " "under"[underline] " " "s"[strikethrough] " " "strike"[strikethrough] " " "del"[strikethrough]
+  vertex "colours" rect at (240, 40) size 160x80
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "red"[light-dark(#ff0000, #ff9090)] " " "green"[light-dark(#008000, #50be50)] " ignored"
+  vertex "link" rect at (440, 40) size 160x80
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "See " "the docs"[underline, link "https://example.com/docs"]
+  vertex "headings" rect at (640, 40) size 160x80
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Title"[bold]
+      | "Section"[bold]
+      | "body"
+  vertex "bullets" rect at (40, 160) size 160x80
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "- one"
+      | "- two"
+      | "  - two.a"
+  vertex "numbers" rect at (240, 160) size 160x80
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "3. three"
+      | "4. four"
+  vertex "quote" rect at (440, 160) size 160x80
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "> quoted"
+      | "> twice"
+  vertex "rule" rect at (640, 160) size 160x80
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "above"
+      | ---
+      | "below"
+  vertex "breaks" rect at (40, 280) size 160x80
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Title"
+      |
+      | "Body"
+      | "Para"
+      | "line"
+      | "feed"
+  vertex "code" rect at (240, 280) size 160x80
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "let x"
+      | "a   b"
+      | "  c"
+  vertex "table" rect at (440, 280) size 160x80
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Key"[bold] (cell separator) "Value"[bold]
+      | "id" (cell separator) "7"
+  vertex "image" rect at (640, 280) size 160x80
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Logo: [image]"
+  vertex "css" rect at (40, 400) size 160x80
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "kept " "styled"[bold, italic, underline]
+  vertex "entities" rect at (240, 400) size 160x80
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "a&b <tag> \u{a0}é€→✓ &bogus;"
+  vertex "control" rect at (440, 400) size 160x80
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "safe[31m text"
+  vertex "plain" rect at (40, 520) size 160x80
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "<b>not html</b>"[bold, italic, underline, light-dark(#0000ff, #cdcdff)]
+      | "second line"[bold, italic, underline, light-dark(#0000ff, #cdcdff)]

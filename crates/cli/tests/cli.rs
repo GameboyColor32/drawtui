@@ -29,6 +29,18 @@ fn dump_lists_cells() {
 }
 
 #[test]
+fn dump_model_lists_the_resolved_diagram() {
+    let path = corpus("rectangle.drawio");
+    let out = run(&["dump", "--model", path.to_str().unwrap()]);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    let stdout = text(&out.stdout);
+    assert!(
+        stdout.contains(r#"vertex "2" rect at (40, 40) size 120x60"#),
+        "{stdout}"
+    );
+}
+
+#[test]
 fn dump_reads_stdin() {
     let mut child = Command::new(BIN)
         .args(["dump", "-"])

@@ -30,11 +30,8 @@ drawtui reads `.drawio` and `.drawio.svg` files and draws each page with termina
 
 ## Licence
 
-Licensed under either of
+Licensed under the MIT licence ([LICENSE-MIT](LICENSE-MIT)).
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
-- MIT licence ([LICENSE-MIT](LICENSE-MIT))
+One file is not ours: `crates/core/src/resolve/default-styles.xml` is a copy of draw.io's default stylesheet, Copyright JGraph Ltd, under the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)). Its source is recorded at the top of `crates/core/src/resolve/style.rs`. That is why `drawtui-core`'s licence is `MIT AND Apache-2.0`.
 
-at your option.
-
-Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 licence, shall be dual licensed as above, without any additional terms or conditions.
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you shall be licensed under the MIT licence, without any additional terms or conditions.

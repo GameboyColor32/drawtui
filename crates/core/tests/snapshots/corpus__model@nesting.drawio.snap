@@ -1,0 +1,116 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/nesting.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "n1")
+  adaptive colours: auto, no background
+  vertex "group" text at (40, 40) size 200x60
+    shape: label
+    border: none
+    fill: none
+  vertex "g-left" rect at (40, 40) size 80x60 in "group"
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Left"
+  vertex "g-right" rect at (160, 40) size 80x60 in "group"
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Right"
+  vertex "box" container at (280, 40) size 200x120
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, top, wrapped
+      | "Container"
+  vertex "box-child" rounded at (300, 80) size 80x40 in "box"
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Inside"
+  vertex "box-port" rounded at (475, 95) size 10x10 in "box"
+    shape: ellipse
+    border: default, width 1
+    fill: light-dark(#000000, #ededed)
+  vertex "lane" swimlane at (40, 200) size 200x120
+    header: 23 on the top
+    shape: swimlane
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Lane"[bold]
+  vertex "lane-child" rect at (60, 240) size 80x40 in "lane"
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Step"
+  vertex "pool" swimlane at (280, 200) size 200x120
+    header: 30 on the left
+    shape: swimlane
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Pool"[bold]
+  vertex "pool-child" rect at (330, 240) size 80x40 in "pool"
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Task"
+  edge "pool-edge" in "pool"
+    source: vertex "pool-child"
+    target: vertex "lane-child"
+    waypoints: (370, 300)
+    line: default, width 1
+    markers: none at the start, arrow at the end
+  vertex "folded" swimlane at (520, 40) size 120x23
+    header: 23 on the top
+    shape: swimlane
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Folded"[bold]
+  vertex "table" container at (40, 360) size 160x60
+    shape: table
+    border: light-dark(#6c8ebf, #5c79a3), width 1
+    fill: default
+  vertex "row1" text at (40, 360) size 160x30 in "table"
+    shape: tableRow
+    border: none
+    fill: none
+  vertex "c11" rect at (40, 360) size 80x30 in "row1"
+    shape: partialRectangle
+    border: light-dark(#6c8ebf, #5c79a3), width 1
+    fill: none
+    label: center, middle, wrapped
+      | "Name"
+  vertex "c12" rect at (120, 360) size 80x30 in "row1"
+    shape: partialRectangle
+    border: light-dark(#6c8ebf, #5c79a3), width 1
+    fill: none
+    label: center, middle, wrapped
+      | "Role"
+  vertex "row2" text at (40, 390) size 160x30 in "table"
+    shape: tableRow
+    border: none
+    fill: none
+  vertex "c21" rect at (40, 390) size 80x30 in "row2"
+    shape: partialRectangle
+    border: light-dark(#6c8ebf, #5c79a3), width 1
+    fill: none
+    label: center, middle, wrapped
+      | "Ana"
+  vertex "c22" rect at (120, 390) size 80x30 in "row2"
+    shape: partialRectangle
+    border: light-dark(#6c8ebf, #5c79a3), width 1
+    fill: none
+    label: center, middle, wrapped
+      | "Owner"

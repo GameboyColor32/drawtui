@@ -1,0 +1,84 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/colours.drawio
+---
+pages: 3
+
+page 1 of 3: "Auto" (id "c1")
+  adaptive colours: auto, background light-dark(#ffffff, #121212)
+  vertex "a-blue" rect at (40, 40) size 120x60
+    shape: label
+    border: light-dark(#6c8ebf, #5c79a3), width 1
+    fill: light-dark(#dae8fc, #1d293b)
+    label: center, middle, wrapped
+      | "Blue"
+  vertex "a-pair" rect at (200, 40) size 120x60
+    shape: label
+    border: light-dark(#d6b656, #b8962e), width 1
+    fill: light-dark(#fff2cc, #4d3a00)
+    label: center, middle, wrapped
+      | "Own dark colours"[light-dark(#000000, #ffffff)]
+  vertex "default" rect at (360, 40) size 120x60
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Default colours"
+  vertex "named" rect at (40, 140) size 120x60
+    shape: label
+    border: default, width 1
+    fill: light-dark(#d3d3d3, #383838)
+    label: center, middle, wrapped
+      | "Named and rgb()"[light-dark(#800000, #ffbebe)]
+  vertex "none" text at (200, 140) size 120x60
+    shape: label
+    border: none
+    fill: none
+    label: center, middle, wrapped
+      | "No colours"
+  vertex "invalid" rect at (360, 140) size 120x60
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Invalid"
+  vertex "html" rect at (40, 240) size 120x60
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "red"[light-dark(#ff0000, #ff9090)] " text"
+  diagnostics: 2
+    warning[invalid-color] cell invalid: fillColor="bananas" is not a colour; drawn in the default colour
+    warning[invalid-color] cell invalid: fontColor="#12" is not a colour; drawn in the default colour
+
+page 2 of 3: "Simple" (id "c2")
+  adaptive colours: simple, no background
+  vertex "s-blue" rect at (40, 40) size 120x60
+    shape: label
+    border: #6c8ebf, width 1
+    fill: #dae8fc
+    label: center, middle, wrapped
+      | "Blue"
+  vertex "s-pair" rect at (200, 40) size 120x60
+    shape: label
+    border: light-dark(#d6b656, #b8962e), width 1
+    fill: light-dark(#fff2cc, #4d3a00)
+    label: center, middle, wrapped
+      | "Own dark colours"[light-dark(#000000, #ffffff)]
+
+page 3 of 3: "None" (id "c3")
+  adaptive colours: none, background #f5f5f5
+  vertex "n-blue" rect at (40, 40) size 120x60
+    shape: label
+    border: #6c8ebf, width 1
+    fill: #dae8fc
+    label: center, middle, wrapped
+      | "Blue"
+  vertex "n-pair" rect at (200, 40) size 120x60
+    shape: label
+    border: #d6b656, width 1
+    fill: #fff2cc
+    label: center, middle, wrapped
+      | "Own dark colours"[#000000]

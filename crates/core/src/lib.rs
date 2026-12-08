@@ -22,9 +22,9 @@
 //! # Ok::<(), drawtui_core::DecodeError>(())
 //! ```
 //!
-//! The pipeline is only partly written: [`convert`] decodes and parses every
-//! page and reports what it found as diagnostics, but resolve and layout are
-//! still to come, so each page's Scene is empty and [`raster`] returns a
+//! The pipeline is only partly written: [`convert`] decodes, parses and
+//! resolves every page and reports what it found as diagnostics, but layout
+//! is still to come, so each page's Scene is empty and [`raster`] returns a
 //! blank grid.
 //!
 //! Not made or endorsed by draw.io Ltd.
@@ -36,6 +36,7 @@ mod error;
 mod grid;
 mod options;
 mod parse;
+mod resolve;
 mod scene;
 
 pub use diagnostic::{Diagnostic, DiagnosticCode, Severity};
@@ -60,11 +61,20 @@ pub use scene::{
 /// limit in `opts.limits`.
 pub fn convert(input: &[u8], opts: &Options) -> Result<Vec<PageScene>, DecodeError> {
     let file = decode::decode(input, &opts.limits)?;
+    let count = file.pages.len();
     let pages = file
         .pages
         .iter()
-        .map(|page| {
-            let (_document, diagnostics) = parse::parse(page, &opts.limits);
+        .enumerate()
+        .map(|(index, page)| {
+            let (document, mut diagnostics) = parse::parse(page, &opts.limits);
+            let info = resolve::PageInfo {
+                name: &page.name,
+                index,
+                count,
+            };
+            let (_model, resolved) = resolve::resolve(&document, info);
+            diagnostics.extend(resolved);
             PageScene {
                 name: page.name.clone(),
                 scene: Scene {
@@ -98,6 +108,34 @@ pub fn dump(input: &[u8], opts: &Options) -> Result<String, DecodeError> {
     for (index, page) in file.pages.iter().enumerate() {
         let (document, diagnostics) = parse::parse(page, &opts.limits);
         dump::page(&mut out, index, count, page, &document, &diagnostics);
+    }
+    Ok(out)
+}
+
+/// Lists every page as resolved: absolute geometry, merged styles, shapes,
+/// styled labels and edge ends, with the diagnostics of parse and resolve.
+/// The output of `drawtui dump --model`.
+///
+/// Hidden, and outside the semver promise, like [`dump`].
+///
+/// # Errors
+///
+/// The same as [`convert`].
+#[doc(hidden)]
+pub fn dump_model(input: &[u8], opts: &Options) -> Result<String, DecodeError> {
+    let file = decode::decode(input, &opts.limits)?;
+    let count = file.pages.len();
+    let mut out = format!("pages: {count}\n");
+    for (index, page) in file.pages.iter().enumerate() {
+        let (document, mut diagnostics) = parse::parse(page, &opts.limits);
+        let info = resolve::PageInfo {
+            name: &page.name,
+            index,
+            count,
+        };
+        let (model, resolved) = resolve::resolve(&document, info);
+        diagnostics.extend(resolved);
+        dump::model_page(&mut out, index, count, page, &model, &diagnostics);
     }
     Ok(out)
 }

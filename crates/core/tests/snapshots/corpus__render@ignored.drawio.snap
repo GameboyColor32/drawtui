@@ -1,0 +1,19 @@
+---
+source: crates/core/tests/corpus.rs
+expression: render_text(input)
+input_file: corpus/ignored.drawio
+---
+pages: 1
+
+== Page-1 (0x0)
+warning[shape-fallback] cell flipped: step drawn as a rectangle
+warning[rotation-ignored]: 2 cells are rotated; drawn unrotated
+warning[property-ignored]: 1 cell is flipped; drawn unflipped
+warning[property-ignored]: 1 cell has a gradient; filled with its first colour
+warning[property-ignored]: 1 cell has a shadow; drawn without it
+warning[property-ignored]: 1 cell is partly transparent; drawn opaque
+warning[property-ignored]: 1 cell uses the sketch style; drawn plain
+warning[property-ignored]: 1 cell has the glass effect; drawn without it
+warning[property-ignored]: 1 cell is a curved edge; drawn with straight segments
+warning[property-ignored]: the page draws shadows; drawn without them
+warning[property-ignored]: the page typesets math; formulas show as their source

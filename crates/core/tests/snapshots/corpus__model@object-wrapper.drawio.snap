@@ -1,0 +1,39 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/object-wrapper.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "o1")
+  adaptive colours: auto, no background
+  vertex "2" rounded at (40, 40) size 120x60
+    shape: label
+    border: default, width 1
+    fill: default
+    link: "https://example.com/api"
+    property name: "API"
+    property team: "core"
+    property tooltip: "Public entry point"
+    label: center, middle, wrapped
+      | "API (core)"
+  vertex "3" rect at (200, 40) size 120x60
+    shape: label
+    border: default, width 1
+    fill: default
+    property owner: "ops"
+    label: center, middle, wrapped
+      | "Legacy wrapper"
+  vertex "4" text at (40, 140) size 120x60
+    shape: label
+    border: none
+    fill: none
+    label: center, top
+      | "API"[bold]
+      | "v2"
+  vertex "5" rounded at (200, 140) size 120x60
+    shape: ellipse
+    border: default, width 1
+    fill: light-dark(#dae8fc, #1d293b)
+    label: center, middle, wrapped
+      | "Ellipse"

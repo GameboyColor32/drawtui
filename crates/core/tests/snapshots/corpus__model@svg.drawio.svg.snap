@@ -1,0 +1,15 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/svg.drawio.svg
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "s1")
+  adaptive colours: auto, no background
+  vertex "2" rect at (0, 0) size 120x60
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "From SVG"

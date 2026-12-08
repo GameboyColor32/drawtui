@@ -120,6 +120,19 @@ impl Modifiers {
     pub const fn union(self, other: Self) -> Self {
         Self(self.0 | other.0)
     }
+
+    /// The modifiers set in `self` but not in `other`.
+    #[must_use]
+    pub const fn difference(self, other: Self) -> Self {
+        Self(self.0 & !other.0)
+    }
+
+    /// The modifiers of a draw.io `fontStyle` value. Its other bits, such as
+    /// 16 for vertical text, are dropped.
+    pub(crate) const fn from_font_style(bits: u32) -> Self {
+        // Masked to the low four bits, so the cast keeps every one.
+        Self((bits & 0b1111) as u8)
+    }
 }
 
 impl BitOr for Modifiers {
@@ -188,5 +201,16 @@ mod tests {
         assert!(m.contains(Modifiers::BOLD | Modifiers::ITALIC));
         assert!(Modifiers::NONE.is_empty());
         assert!(!m.is_empty());
+        let m = m.difference(Modifiers::BOLD | Modifiers::STRIKETHROUGH);
+        assert_eq!(m, Modifiers::ITALIC | Modifiers::UNDERLINE);
+    }
+
+    #[test]
+    fn font_style_keeps_the_four_modifier_bits() {
+        assert_eq!(Modifiers::from_font_style(0), Modifiers::NONE);
+        assert_eq!(
+            Modifiers::from_font_style(1 | 4 | 16 | 256),
+            Modifiers::BOLD | Modifiers::UNDERLINE
+        );
     }
 }

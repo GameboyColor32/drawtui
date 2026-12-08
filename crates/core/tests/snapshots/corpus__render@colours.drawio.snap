@@ -1,0 +1,14 @@
+---
+source: crates/core/tests/corpus.rs
+expression: render_text(input)
+input_file: corpus/colours.drawio
+---
+pages: 3
+
+== Auto (0x0)
+warning[invalid-color] cell invalid: fillColor="bananas" is not a colour; drawn in the default colour
+warning[invalid-color] cell invalid: fontColor="#12" is not a colour; drawn in the default colour
+
+== Simple (0x0)
+
+== None (0x0)

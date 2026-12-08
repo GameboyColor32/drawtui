@@ -42,7 +42,7 @@ Each arrow is a dependency. The gate that closes each phase is listed under it b
 | --- | --- | --- | --- |
 | 0. Skeleton | nothing | A workspace that builds on native and wasm32 | Done |
 | 1. Decode and parse | 0 | `drawtui dump FILE` lists each page's cells | Done |
-| 2. Resolve | 1 | `drawtui dump --model` prints the resolved diagram | Not started |
+| 2. Resolve | 1 | `drawtui dump --model` prints the resolved diagram | Done |
 | 3. Boxes on screen | 2 | `drawtui FILE` prints boxes, labels and colours | Not started |
 | 4. Connections | 3 | Complete diagrams, with lines and arrows routed around boxes | Not started |
 | 5. Widget and viewer | 3 | `drawtui-ratatui` and `drawtui view FILE`, with scrolling and hit-testing | Not started |
@@ -59,9 +59,9 @@ A workspace that builds everywhere, with every safety net in place before the fi
 
 - [x] Cargo workspace: `drawtui-core`, `drawtui-ratatui`, `drawtui-png` and the `drawtui` binary; edition 2024, MSRV 1.99
 - [x] Public API stubs: `convert`, `raster`, `Scene`, `Grid` and the options types, all `#[non_exhaustive]` (Q11)
-- [x ] CI: fmt, clippy and tests on native; core and widget built for wasm32; gzipped Wasm size reported
-- [x ] Licence files (MIT and Apache-2.0); README stub with the draw.io disclaimer
-- [x ] `corpus/` with a first file, the `insta` snapshot harness, a `cargo-fuzz` target stub
+- [x] CI: fmt, clippy and tests on native; core and widget built for wasm32; gzipped Wasm size reported
+- [x] Licence files (MIT and Apache-2.0); README stub with the draw.io disclaimer
+- [x] `corpus/` with a first file, the `insta` snapshot harness, a `cargo-fuzz` target stub
 
 Gate: CI green on native and wasm32.
 
@@ -83,13 +83,13 @@ Gate: every corpus file parses, and a 10-minute fuzz run finds no panic.
 
 The diagram as draw.io means it: absolute pixels, complete styles, typed shapes, styled labels.
 
-- [ ] Bundled copy of draw.io's default styles and named styles
-- [ ] Absolute geometry through groups, containers, swimlanes and layers; hidden cells skipped
-- [ ] Shape kinds with fallbacks (Q5); image placeholders
-- [ ] HTML labels to markdown-style lines and styled spans (Q4); `%name%` placeholders
-- [ ] Colours, plus the adaptive colour settings as the XML stores them, confirmed from draw.io's source (Q10)
-- [ ] Connection endpoints, connection points, waypoints and edge labels
-- [ ] `drawtui dump --model`
+- [x] Bundled copy of draw.io's default styles and named styles
+- [x] Absolute geometry through groups, containers, swimlanes and layers; hidden cells skipped
+- [x] Shape kinds with fallbacks (Q5); image placeholders
+- [x] HTML labels to markdown-style lines and styled spans (Q4); `%name%` placeholders
+- [x] Colours, plus the adaptive colour settings as the XML stores them, confirmed from draw.io's source (Q10)
+- [x] Connection endpoints, connection points, waypoints and edge labels
+- [x] `drawtui dump --model`
 
 Gate: unit tests per style key and per HTML tag; expected diagnostics for every corpus file.
 
@@ -147,6 +147,7 @@ Public, documented and installable.
 - [ ] README: what it does, the fidelity contract, the draw.io disclaimer, screenshots
 - [ ] docs.rs documentation and an example for every public type
 - [ ] A local run on private real-world diagrams, never committed, and fixes for what it finds (Q19)
+- [ ] Each crate's package carries `LICENSE-MIT`, and `drawtui-core`'s also `LICENSE-APACHE` for the bundled stylesheet (Q17)
 - [ ] Repository made public; crates published in dependency order (Q18)
 
 Gate: `cargo install drawtui` works on a clean machine.
@@ -158,6 +159,5 @@ The decisions deferred these on purpose; none of them blocks 0.1.0.
 - draw.io's own routing algorithms as a second router, picked with `--router` (Q8)
 - `.drawio.png` input (Q3)
 - Real outlines for ellipses, diamonds and cylinders (Q5)
-- draw.io's Automatic adaptive colour formula, if Q10 follows draw.io's setting
 - `Model` and `Document` opened to other developers (Q11)
 - An npm package, under a name other than `drawtui`, which npm already has (Q1, Q14)

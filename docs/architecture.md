@@ -6,7 +6,7 @@ drawtui turns a draw.io diagram into a drawing made of terminal character cells.
 
 The project is a core library plus exporters. The core decodes the file, resolves styles and geometry, fits the diagram onto a character grid and returns a **Scene**: shapes, edges and labels in cell coordinates, each tied to its draw.io id. Exporters read only the Scene or its rasterised **Grid**, and turn it into ANSI text, a ratatui widget, JSON or a PNG.
 
-v1 draws rectangles with their colours and labels, and the edges between them (Q2). Every other shape becomes a rectangle and every image a placeholder, so the shape catalogue cannot grow the project. The [decisions](#decisions) at the end record why the design is this way; Q10 is still open. [roadmap.md](roadmap.md) turns the plan into phases with tasks and gates.
+v1 draws rectangles with their colours and labels, and the edges between them (Q2). Every other shape becomes a rectangle and every image a placeholder, so the shape catalogue cannot grow the project. The [decisions](#decisions) at the end record why the design is this way. [roadmap.md](roadmap.md) turns the plan into phases with tasks and gates.
 
 ## Scope of v1
 
@@ -24,7 +24,7 @@ v1 renders rectangles, colours, labels and edges. Everything else falls back to 
 | Swimlane | Rectangle with its title in a header row; vertical titles are laid horizontally |
 | Table (`shape=table`) | Its rows and cells as plain rectangles |
 | Label | HTML rendered as markdown-style text (Q4), wrapped by display width; `fontStyle` gives bold, italic, underline, strikethrough |
-| Colours | Stroke, fill, font and page background, reduced to what the output supports (Q10) |
+| Colours | Stroke, fill, font and page background, in light and dark versions as the page's adaptive colours setting gives them (Q10), reduced to what the output supports |
 | Edge | Orthogonal route on the cell grid through the author's waypoints; dashed when `dashed=1`; one arrowhead glyph for every arrow type |
 | Edge label | Placed along its route; dropped with a diagnostic when no cell is free |
 | Pages | One Scene per page |
@@ -124,13 +124,15 @@ Each stage degrades instead of failing. Only undecodable input is an error; ever
 
 ### resolve
 
-- Merges each style over a bundled copy of draw.io's default stylesheet and named styles, so a missing key means what it means in draw.io.
-- Walks parent chains iteratively, depth capped, to turn relative coordinates into absolute pixels.
-- Classifies each vertex: `Rect`, `Rounded`, `Text`, `Image`, `Container`, `Swimlane`, or `Fallback` with the original shape name.
-- Builds labels: `%name%` placeholders, HTML turned into markdown-style lines and styled spans (Q4), entities decoded, unknown tags stripped with their text kept.
-- Parses colours (`#rrggbb`, `#rgb`, `none`, `default`). An unknown value becomes the default colour, with a diagnostic.
-- Resolves edges: source and target, connection points (`exitX`, `exitY`, `entryX`, `entryY`), waypoints, loose ends, and the label (the edge's own value, or a child with relative geometry).
-- Skips hidden layers, `visible=0` cells and their descendants.
+- Merges each style over a bundled copy of draw.io's default stylesheet and named styles, so a missing key means what it means in draw.io. As in draw.io, a style that starts with `;` skips the default style, `key=none` removes a key, and `inherit` takes the parent's value, or removes the key when the parent has none.
+- Walks the tree iteratively, in paint order, to turn relative coordinates into absolute pixels: a child of a vertex is offset by its parent, and a `relative=1` vertex is placed at a fraction of its parent's size plus its offset.
+- Skips hidden layers, `visible=0` cells, the children of collapsed containers, and the descendants of all three.
+- Classifies each vertex: `Rect`, `Rounded`, `Text`, `Image`, `Container`, `Swimlane`, or `Fallback` with the original shape name. A rectangle with neither border nor fill is `Text`; ellipses are `Rounded` (Q5); a table row draws nothing.
+- Builds labels: `%name%` placeholders from the cell, then its ancestors, then the page (`%page%`, `%pagenumber%`, `%pagecount%`); dates stay as written, because the core reads no clock. HTML becomes markdown-style lines and styled spans (Q4), with entities decoded, unknown tags stripped with their text kept, and control characters dropped so a label cannot send terminal escapes.
+- Parses colours as CSS: hex, `rgb()`, the CSS named colours, `light-dark()`, `var()` with a fallback; `none` and `transparent` are no colour; `default` follows the terminal. Each explicit colour gets its light and dark versions (Q10). An unknown value becomes the default colour, with `invalid-color`.
+- Resolves edges. Each end is a vertex, with the connection point from `exitX`, `exitY`, `exitDx`, `exitDy` (and `entry` for the target) when both X and Y are set; another edge, which layout joins at its route; or a loose point. An end inside a collapsed or hidden cell moves to its nearest visible ancestor, as draw.io's `getVisibleTerminal` does. A missing end is drawn loose when the file stores a point for it, and the edge is skipped otherwise, with `missing-terminal` either way.
+- Collects each edge's labels: its own value, and each visible child with `relative=1` geometry, positioned as draw.io does: a fraction from -1 to 1 along the route, a distance across it, and an offset. A cell nested inside an edge label is skipped with `unsupported-parent`.
+- Counts the properties v1 ignores (rotation, flips, gradients, shadows, opacity, sketch, glass, curved edges, and the page's shadow and math settings) and reports each kind once per page.
 
 ### layout
 
@@ -151,13 +153,13 @@ Edges route in document order with fixed tie-breaks, so the result is determinis
 
 ### Diagnostics
 
-`Diagnostic { severity, code, cell_id, message }`, with stable codes such as `shape-fallback`, `label-truncated`, `rotation-ignored`, `edge-unrouted` and `limit-exceeded`. Decode and parse add `page-undecodable`, `missing-id`, `duplicate-id`, `missing-parent`, `parent-cycle` and `invalid-number`. Severity is `Warning` when an element is drawn differently, and `Error` when it is missing from the output; the conversion succeeds either way. The CLI prints a one-line count to stderr, and the full list with `--diagnostics`.
+`Diagnostic { severity, code, cell_id, message }`, with stable codes such as `shape-fallback`, `label-truncated`, `rotation-ignored`, `edge-unrouted` and `limit-exceeded`. Decode and parse add `page-undecodable`, `missing-id`, `duplicate-id`, `missing-parent`, `parent-cycle` and `invalid-number`; resolve adds `invalid-color`, `property-ignored`, `missing-terminal` and `unsupported-parent`. Severity is `Warning` when an element is drawn differently, and `Error` when it is missing from the output; the conversion succeeds either way. The CLI prints a one-line count to stderr, and the full list with `--diagnostics`.
 
 ## Data model and public API
 
 The public surface is two functions, `convert` and `raster`, plus the `Scene` and `Grid` types and their options (Q11). `Model` and `Document` stay internal, each in its own module, so a later release can open them without redesign. Every public struct and enum is `#[non_exhaustive]`, so fields, variants and settings can be added without breaking users; options are built from `Default` plus setters. Public types derive `serde` behind a `serde` feature and use `Vec` rather than maps, so order is stable.
 
-One function sits outside that promise: `dump`, `#[doc(hidden)]`, returns the parsed cells as text for `drawtui dump`. It returns text rather than `Document`, so the CLI can list what was parsed while `Document` stays internal, and its format may change in any release. Phase 2's `dump --model` follows the same pattern.
+One function sits outside that promise: `dump`, `#[doc(hidden)]`, returns the parsed cells as text for `drawtui dump`. It returns text rather than `Document`, so the CLI can list what was parsed while `Document` stays internal, and its format may change in any release. `dump_model` does the same for the Model, for `drawtui dump --model`.
 
 ```rust
 // Public. Pure: no I/O, no clock, no randomness.
@@ -237,7 +239,11 @@ pub struct Edge {
 pub struct Label { pub rect: Rect, pub lines: Vec<Vec<Span>> } // list markers are part of the text
 pub struct Span { pub text: String, pub style: TextStyle } // modifiers (bold, italic, underline, strike), fg, link
 pub struct Stroke { pub color: Color, pub weight: Weight, pub dashed: bool } // Light | Heavy
-pub enum Color { Default, Rgb(u8, u8, u8) }
+pub enum Color {                // the Grid holds only Default and Rgb
+    Default,
+    Rgb(u8, u8, u8),
+    Adaptive { light: (u8, u8, u8), dark: (u8, u8, u8) }, // raster picks one per theme (Q10)
+}
 
 #[non_exhaustive]
 pub struct Grid { pub width: u16, pub height: u16, pub cells: Vec<GridCell> }
@@ -305,7 +311,7 @@ The core and the widget build for WebAssembly, so a terminal-style web app can s
 
 - **Frame cost**: layout runs once on load, and again on resize only if a maximum width follows the window. Each frame copies the visible part of the cached Grid. Limits and the router's work cap bound the one-time cost, so a large file cannot freeze the page.
 - **Fonts**: browser terminals often ship a reduced font. Ratzilla's default WebGL2 font atlas, for example, has only Latin-1, box drawing and Braille; arrows, `▶`, `…` and bullets show as blank space with no warning. The `Latin1Box` profile exists for such fonts.
-- **Theme**: `Color::Default` resolves to the host app's foreground and background through `RasterOptions.theme`.
+- **Theme**: through `RasterOptions.theme`, `Color::Default` resolves to the host app's foreground and background, and `Color::Adaptive` to its light or dark colour.
 
 ## Cross-cutting rules
 
@@ -323,7 +329,8 @@ Unicode has no dashed corners or junctions and no heavy rounded corners; those f
 
 ### Colour
 
-- Colours that draw.io leaves unset or writes as `default` become `Color::Default` and follow the terminal. Q10 decides how explicit colours behave.
+- Colours that draw.io leaves unset or writes as `default` become `Color::Default` and follow the terminal.
+- Explicit colours follow the page's adaptive colours setting (Q10). The Scene keeps a colour's light and dark versions as `Color::Adaptive`, so a JSON reader sees both, and raster picks one for the theme.
 - Default-coloured text on an explicit fill becomes black or white, whichever contrasts more with that fill.
 - The ANSI writer reduces RGB to the 256-colour palette, then to the 16 standard colours, then to none, as the output allows.
 
@@ -378,7 +385,7 @@ These conventions apply everywhere unless a decision says otherwise.
 
 ## Decisions
 
-19 of the 20 questions are decided; Q10 still needs an answer before phase 2. The table records each decision, and the notes below explain the problem behind each question and the options weighed.
+All 20 questions are decided. The table records each decision, and the notes below explain the problem behind each question and the options weighed.
 
 | # | Question | Decision | Status |
 | --- | --- | --- | --- |
@@ -391,14 +398,14 @@ These conventions apply everywhere unless a decision says otherwise.
 | Q7 | Maximum width | None by default; viewers scroll on both axes; `--max-width` to opt in | Decided |
 | Q8 | Computing line paths | Our own grid path finder, behind a `Router` trait so draw.io's routers can be added as a setting | Decided |
 | Q9 | Lines that cross | `┼` at every crossing | Decided |
-| Q10 | Dark terminals | Recommended: follow each page's draw.io adaptive colour setting | Open |
+| Q10 | Dark terminals | Follow each page's draw.io adaptive colour setting, with Automatic's formula ported from draw.io | Decided |
 | Q11 | What other developers can use | Scene and Grid public; Model and Document internal, with room to open them later | Decided |
 | Q12 | Crate split | Workspace of four crates | Decided |
 | Q13 | PNG in v1 | Yes, as the last phase before release | Decided |
 | Q14 | JavaScript package | Not in v1 | Decided |
 | Q15 | Widget interaction | Scrolling on both axes and hit-testing | Decided |
 | Q16 | Performance targets | 300 cells: under 100 ms native, under 500 ms in Chrome; revised after phase 4 | Decided |
-| Q17 | Licence | MIT OR Apache-2.0, so users pick either | Decided |
+| Q17 | Licence | MIT; `drawtui-core` also ships draw.io's stylesheet, which stays Apache-2.0 | Decided |
 | Q18 | Repository and publishing | Private until 0.1.0, then public with the crates.io release | Decided |
 | Q19 | Test corpus | Own small files committed; private real-world diagrams checked locally, never committed | Decided |
 | Q20 | Embedding in apps | Each app plans its own integration; this project's code, docs and plans name no app | Decided |
@@ -540,14 +547,25 @@ draw.io does have a dark mode, and each diagram page records how it should look 
 - **Simple**: improves the contrast of only the black and white elements and keeps every other colour.
 - **None**: the diagram looks the same as in light mode.
 
-Authors can also set their own dark-mode colour for any element; draw.io relies on the CSS `light-dark()` colour function for those pairs. The page does not document how either appears in the XML, nor the formula Automatic uses; phase 2 confirms both from draw.io's source and sample files.
+Authors can also set their own dark-mode colour for any element; draw.io relies on the CSS `light-dark()` colour function for those pairs.
 
-So the converter can follow the author's choice instead of inventing a rule. A terminal does not reliably report whether its background is dark, so `--theme dark|light` says so, default dark. On a dark theme: None draws colours as they are, Simple swaps black and white and keeps the rest, author-set dark colours are used as given, and Automatic behaves like Simple until its formula is ported.
+So the converter can follow the author's choice instead of inventing a rule. A terminal does not reliably report whether its background is dark, so `--theme dark|light` says so, default dark.
 
-- *Follow each page's adaptive colour setting*: + the terminal shows what the author sees in draw.io's dark mode. − Automatic is approximated by Simple until ported.
+- *Follow each page's adaptive colour setting*: + the terminal shows what the author sees in draw.io's dark mode. − the port must follow draw.io if it changes its formula.
 - *Our own rule, black and white follow the terminal*: + simple. − ignores the dark colours the author chose.
 - *Colours exactly as drawn*: + exact. − black lines vanish on a dark terminal.
-- Recommendation: follow each page's setting.
+- Decision: follow each page's setting.
+
+How the file stores it, read from draw.io's source (`mxUtils.getLightDarkColor` and `getInverseColor`) in phase 2:
+
+- The setting is the `adaptiveColors` attribute of `<mxGraphModel>`: `auto`, `simple` or `none`. A page without it is `auto`.
+- An author's own dark colour is written in the colour's value, for example `fillColor=light-dark(#FFF2CC,#4D3A00)`.
+- **Automatic** gives a colour without its own dark version the inverse of the light one: each channel 93% of the way to its opposite, then the hue turned 180°. `#dae8fc` becomes `#1d293b`. The port is checked against draw.io's code run in Node.js.
+- **Simple** keeps a colour without its own dark version as drawn. Only `default` colours, black and white in draw.io, change.
+- **None** draws the light colour everywhere, `light-dark()` included.
+- In every mode, `default` and unset colours follow the theme, which in a terminal means the terminal's own colours.
+
+resolve gives every explicit colour a light and a dark version, the Scene keeps both, and raster picks one for `--theme`.
 
 ### Q11. What other developers can use
 

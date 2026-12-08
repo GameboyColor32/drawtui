@@ -1,0 +1,75 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/html-labels.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "h1")
+  model: dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0"
+  cell "0"
+  cell "1" parent "0"
+  cell "emphasis" parent "1" vertex
+    value: "<b>bold</b> <strong>strong</strong> <i>italic</i> <em>em</em> <u>under</u> <s>s</s> <strike>strike</strike> <del>del</del>"
+    style: whiteSpace=wrap; html=1
+    geometry: x 40, y 40, width 160, height 80
+  cell "colours" parent "1" vertex
+    value: "<font color=\"#ff0000\">red</font> <span style=\"color: rgb(0, 128, 0);\">green</span> <font color=\"banana\">ignored</font>"
+    style: whiteSpace=wrap; html=1
+    geometry: x 240, y 40, width 160, height 80
+  cell "link" parent "1" vertex
+    value: "See <a href=\"https://example.com/docs\">the docs</a>"
+    style: whiteSpace=wrap; html=1
+    geometry: x 440, y 40, width 160, height 80
+  cell "headings" parent "1" vertex
+    value: "<h1>Title</h1><h3>Section</h3>body"
+    style: whiteSpace=wrap; html=1
+    geometry: x 640, y 40, width 160, height 80
+  cell "bullets" parent "1" vertex
+    value: "<ul><li>one</li><li>two<ul><li>two.a</li></ul></li></ul>"
+    style: whiteSpace=wrap; html=1
+    geometry: x 40, y 160, width 160, height 80
+  cell "numbers" parent "1" vertex
+    value: "<ol start=\"3\"><li>three</li><li>four</li></ol>"
+    style: whiteSpace=wrap; html=1
+    geometry: x 240, y 160, width 160, height 80
+  cell "quote" parent "1" vertex
+    value: "<blockquote>quoted<br>twice</blockquote>"
+    style: whiteSpace=wrap; html=1
+    geometry: x 440, y 160, width 160, height 80
+  cell "rule" parent "1" vertex
+    value: "above<hr>below"
+    style: whiteSpace=wrap; html=1
+    geometry: x 640, y 160, width 160, height 80
+  cell "breaks" parent "1" vertex
+    value: "Title<div><br></div><div>Body</div><p>Para</p>line\nfeed"
+    style: whiteSpace=wrap; html=1
+    geometry: x 40, y 280, width 160, height 80
+  cell "code" parent "1" vertex
+    value: "<code>let  x</code><pre>a   b\n  c</pre>"
+    style: whiteSpace=wrap; html=1
+    geometry: x 240, y 280, width 160, height 80
+  cell "table" parent "1" vertex
+    value: "<table><tr><th>Key</th><th>Value</th></tr><tr><td>id</td><td>7</td></tr></table>"
+    style: whiteSpace=wrap; html=1
+    geometry: x 440, y 280, width 160, height 80
+  cell "image" parent "1" vertex
+    value: "Logo: <img src=\"logo.png\">"
+    style: whiteSpace=wrap; html=1
+    geometry: x 640, y 280, width 160, height 80
+  cell "css" parent "1" vertex
+    value: "<custom>kept</custom> <span style=\"font-weight: bold; font-style: italic; text-decoration: underline;\">styled</span>"
+    style: whiteSpace=wrap; html=1
+    geometry: x 40, y 400, width 160, height 80
+  cell "entities" parent "1" vertex
+    value: "a&amp;b &lt;tag&gt; &nbsp;&eacute;&euro;&#8594;&#x2713; &bogus;"
+    style: whiteSpace=wrap; html=1
+    geometry: x 240, y 400, width 160, height 80
+  cell "control" parent "1" vertex
+    value: "safe&#27;[31m text"
+    style: whiteSpace=wrap; html=1
+    geometry: x 440, y 400, width 160, height 80
+  cell "plain" parent "1" vertex
+    value: "<b>not html</b>\nsecond line"
+    style: rounded=0; whiteSpace=wrap; fontStyle=7; fontColor=#0000ff
+    geometry: x 40, y 520, width 160, height 80

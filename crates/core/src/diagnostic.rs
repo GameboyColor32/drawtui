@@ -99,8 +99,19 @@ pub enum DiagnosticCode {
     MissingParent,
     /// A cell's chain of parents loops back on itself; the cell was skipped.
     ParentCycle,
-    /// A number could not be read and was taken as 0.
+    /// A number could not be read; its default was used instead.
     InvalidNumber,
+    /// A colour could not be read; the default colour was used instead.
+    InvalidColor,
+    /// A style property v1 does not draw, such as a gradient or a shadow,
+    /// was ignored. Reported once per page and property.
+    PropertyIgnored,
+    /// An edge's source or target is not on the page: drawn loose when it
+    /// has a point to end at, else skipped.
+    MissingTerminal,
+    /// A cell sits where v1 cannot place it, such as inside an edge label;
+    /// skipped.
+    UnsupportedParent,
 }
 
 impl DiagnosticCode {
@@ -119,6 +130,10 @@ impl DiagnosticCode {
             Self::MissingParent => "missing-parent",
             Self::ParentCycle => "parent-cycle",
             Self::InvalidNumber => "invalid-number",
+            Self::InvalidColor => "invalid-color",
+            Self::PropertyIgnored => "property-ignored",
+            Self::MissingTerminal => "missing-terminal",
+            Self::UnsupportedParent => "unsupported-parent",
         }
     }
 }
