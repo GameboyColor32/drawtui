@@ -68,15 +68,15 @@ Recommendation: C by default, A behind `--fit scale`.
 
 ### How compress works
 
-1. Collect the left and right x of every visible vertex, plus every waypoint x. Merge values closer than the snap tolerance (default 5 px, half of draw.io's default grid).
-2. Sort them. Each gap between two neighbouring values is a column band, as wide as the gap once scaled, and at least 1 cell.
-3. Each vertex spans a run of bands and needs max(its scaled width, longest word + 4). A shortfall is spread over its bands, narrowest vertices first.
-4. Labels wrap to the final widths. Rows are built the same way on y, each vertex needing its line count + 2.
+1. Collect the left and right x of every visible vertex, plus every waypoint x. Merge values closer than the snap tolerance (default 5 px, half of draw.io's default grid), except that a box's right edge never merges into its own left edge.
+2. Sort them. Each gap between two neighbouring values is a column band, as wide as the gap once scaled (8 px per column), and at least 1 cell. Widths are rounded cumulatively, so proportions hold across many bands.
+3. Each vertex spans a run of bands and needs room for its label: the longest line for a label that does not wrap, the longest word for one that does, plus padding and borders (4 columns for a bordered box). A shortfall is spread evenly over its bands, from the left, narrowest vertices first, so a container grows only for what its children did not already give it.
+4. Labels wrap to the final widths. Rows are built the same way on y, at 16 px per row, each vertex needing its line count plus its borders; a swimlane's header is a band of its own.
 5. Points between two values map linearly within their band, so waypoints and label anchors follow the same mapping.
 
-The new x depends only on the old x, and y only on y. So aligned shapes stay aligned, left stays left, and a horizontal segment stays horizontal.
+The new x depends only on the old x, and y only on y. So aligned shapes stay aligned, left stays left, and a horizontal segment stays horizontal. Cell rectangles are half-open, so two boxes that touch in draw.io sit side by side, each with its own border.
 
-When a maximum width is set (Q7, off by default) and the result exceeds it, the stage shrinks empty bands to 1 cell, then narrows labels to their longest word, then truncates with a diagnostic.
+When a maximum width is set (Q7, off by default) and the result exceeds it, the stage tries, in order, until one fits: coarser scales (up to 128 px per column), every band one cell, every label wrapped to its longest word, then labels cut to a common width with `label-truncated`. If even that is too wide, the page is drawn at its narrowest with `width-exceeded`. A page larger than the limits (`u16` columns or rows, or `max_output_cells`) is tried the same way on both axes, and is left empty with `limit-exceeded` if it still does not fit.
 
 ## Architecture
 
@@ -137,7 +137,7 @@ Each stage degrades instead of failing. Only undecodable input is an error; ever
 ### layout
 
 1. **Fit**: compress or scale gives every vertex a cell rectangle, and a mapping for any other point.
-2. **Labels**: wrap by grapheme cluster and display width (`unicode-segmentation`, `unicode-width`), align per `align` and `verticalAlign`, truncate with the profile's marker if still too long.
+2. **Labels**: wrap by word, then by grapheme cluster, by display width (`unicode-segmentation`, `unicode-width`), and align per `align` and `verticalAlign`. A label that still does not fit is reported with `label-truncated` and kept whole in the Scene; raster cuts it with the profile's marker, since the marker's width depends on the profile.
 3. **Ports**: each edge end sits on its shape's border, at the mapped connection point or on the side facing the other end. The arrowhead takes the cell just outside.
 4. **Routing** (Q8): orthogonal A\* on the grid, behind a Router trait so draw.io's own routers can be added later as a setting. Cost is length plus penalties for bends, crossings and shared lanes. Boxes and labels are obstacles, mapped waypoints are forced via-points, and each edge has a work cap.
 5. **Edge labels**: at the mapped position along the route, else the nearest free cells, else dropped with a diagnostic.
@@ -146,14 +146,14 @@ Edges route in document order with fixed tie-breaks, so the result is determinis
 
 ### raster
 
-- Paints in order: fills, then borders and edges into a line canvas, then arrowheads, then labels on top.
+- Paints in order: fills, then borders and edges into a line canvas, then arrowheads, then labels on top. A fill covers the border cells too, so a filled box reads as one block of colour.
 - The line canvas stores, per cell, which of the four directions a line leaves in and its weight. A lookup table turns that into the right junction glyph (`┼ ┬ ├`); crossings follow Q9.
 - Glyphs come from the chosen profile. Colours stay `Default` or RGB until an exporter reduces them.
 - Every cell records which Scene item painted it, for hit-testing.
 
 ### Diagnostics
 
-`Diagnostic { severity, code, cell_id, message }`, with stable codes such as `shape-fallback`, `label-truncated`, `rotation-ignored`, `edge-unrouted` and `limit-exceeded`. Decode and parse add `page-undecodable`, `missing-id`, `duplicate-id`, `missing-parent`, `parent-cycle` and `invalid-number`; resolve adds `invalid-color`, `property-ignored`, `missing-terminal` and `unsupported-parent`. Severity is `Warning` when an element is drawn differently, and `Error` when it is missing from the output; the conversion succeeds either way. The CLI prints a one-line count to stderr, and the full list with `--diagnostics`.
+`Diagnostic { severity, code, cell_id, message }`, with stable codes such as `shape-fallback`, `label-truncated`, `rotation-ignored`, `edge-unrouted` and `limit-exceeded`. Decode and parse add `page-undecodable`, `missing-id`, `duplicate-id`, `missing-parent`, `parent-cycle` and `invalid-number`; resolve adds `invalid-color`, `property-ignored`, `missing-terminal` and `unsupported-parent`; layout adds `width-exceeded`. Severity is `Warning` when an element is drawn differently, and `Error` when it is missing from the output; the conversion succeeds either way. The CLI prints a one-line count to stderr, and the full list with `--diagnostics`.
 
 ## Data model and public API
 
@@ -170,7 +170,11 @@ pub fn raster(scene: &Scene, opts: &RasterOptions) -> Grid;
 pub(crate) fn decode(input: &[u8], limits: &Limits) -> Result<MxFile, DecodeError>;
 pub(crate) fn parse(page: &RawPage, limits: &Limits) -> (Document, Vec<Diagnostic>);
 pub(crate) fn resolve(doc: &Document) -> (Model, Vec<Diagnostic>);
-pub(crate) fn layout(model: &Model, opts: &LayoutOptions) -> Scene;
+pub(crate) fn layout(model: &Model, opts: &LayoutOptions, limits: &Limits) -> (Scene, Vec<Diagnostic>);
+
+// The writers, for the CLI and anyone printing a Grid.
+pub fn write_text(grid: &Grid) -> String;
+pub fn write_ansi(grid: &Grid, depth: ColorDepth) -> String; // None | Ansi16 | Ansi256 | TrueColor
 
 #[non_exhaustive]
 pub struct Options { pub limits: Limits, pub layout: LayoutOptions }
@@ -214,7 +218,7 @@ pub enum Item { Node(Node), Edge(Edge) }
 #[non_exhaustive]
 pub struct Node {
     pub id: String,             // draw.io mxCell id
-    pub kind: NodeKind,         // Rect | Rounded | Text | ImagePlaceholder | Container | Swimlane { header_rows: u16 }
+    pub kind: NodeKind,         // Rect | Rounded | Text | ImagePlaceholder | Container | Swimlane { header: Rect }
     pub rect: Rect,             // in cells
     pub border: Option<Stroke>,
     pub fill: Option<Color>,
@@ -236,8 +240,10 @@ pub struct Edge {
     pub label: Option<Label>,
 }
 
-pub struct Label { pub rect: Rect, pub lines: Vec<Vec<Span>> } // list markers are part of the text
-pub struct Span { pub text: String, pub style: TextStyle } // modifiers (bold, italic, underline, strike), fg, link
+pub struct Label { pub rect: Rect, pub lines: Vec<Vec<Span>>, pub align: Align } // full text; raster cuts it
+pub struct Span { pub text: String, pub style: TextStyle, pub kind: SpanKind } // style: modifiers, fg, link
+pub enum SpanKind { Text, Rule, Separator } // list markers are text; <hr> and table cells are drawn per profile
+pub enum Align { Left, Center, Right }
 pub struct Stroke { pub color: Color, pub weight: Weight, pub dashed: bool } // Light | Heavy
 pub enum Color {                // the Grid holds only Default and Rgb
     Default,
@@ -271,9 +277,9 @@ v1 has five ways out of the core, plus the CLI.
 | JSON | Scene | The Scene through `serde_json`, for any language | `drawtui-core`, `serde` feature |
 | ratatui widget | Grid, Scene | `SceneView`, a `StatefulWidget` that scrolls the Grid on both axes; `item_at(x, y)` returns the Scene item under a cell | `drawtui-ratatui` |
 | PNG | Grid | The grid drawn with a bundled monospace font; box, block and braille glyphs drawn as shapes so lines always join | `drawtui-png` |
-| CLI | all of the above | `drawtui FILE [--page N] [--max-width N] [--fit compress\|scale] [--glyphs ascii\|unicode\|latin1box] [--theme dark\|light] [--color auto\|always\|never] [--format ansi\|text\|json\|png] [--diagnostics]` prints; `drawtui view FILE` opens a scrolling viewer (Q7) | `drawtui` binary |
+| CLI | all of the above | `drawtui FILE [--page N\|all] [--max-width N] [--fit compress\|scale] [--glyphs ascii\|unicode\|latin1box] [--theme dark\|light] [--color auto\|always\|never] [--format ansi\|text\|json\|png] [--diagnostics]` prints; `drawtui view FILE` opens a scrolling viewer (Q7) | `drawtui` binary |
 
-The CLI detects colour support from `NO_COLOR`, `COLORTERM` and whether stdout is a terminal; `--color` overrides the detection.
+The CLI detects colour support from whether stdout is a terminal, `NO_COLOR` (no colour, styles kept), `COLORTERM` (`truecolor` or `24bit`) and `TERM` (`dumb` for none, `*256color*` for 256 colours, else 16); `--color` overrides the detection, and `--format text` drops escapes entirely. It exits with 0 on success, 1 when a file cannot be read or decoded, and 2 on a usage error such as a page that does not exist.
 
 ## Workspace and crates
 
@@ -331,7 +337,7 @@ Unicode has no dashed corners or junctions and no heavy rounded corners; those f
 
 - Colours that draw.io leaves unset or writes as `default` become `Color::Default` and follow the terminal.
 - Explicit colours follow the page's adaptive colours setting (Q10). The Scene keeps a colour's light and dark versions as `Color::Adaptive`, so a JSON reader sees both, and raster picks one for the theme.
-- Default-coloured text on an explicit fill becomes black or white, whichever contrasts more with that fill.
+- Default-coloured text and lines on an explicit fill become black or white, whichever contrasts more with that fill.
 - The ANSI writer reduces RGB to the 256-colour palette, then to the 16 standard colours, then to none, as the output allows.
 
 ### Determinism
