@@ -42,7 +42,7 @@ Each arrow is a dependency. The gate that closes each phase is listed under it b
 | --- | --- | --- | --- |
 | 0. Skeleton | nothing | A workspace that builds on native and wasm32 | Done |
 | 1. Decode and parse | 0 | `drawtui dump FILE` lists each page's cells | Done |
-| 2. Resolve | 1 | `drawtui dump --model` prints the resolved diagram | In progress |
+| 2. Resolve | 1 | `drawtui dump --model` prints the resolved diagram | Done |
 | 3. Boxes on screen | 2 | `drawtui FILE` prints boxes, labels and colours | Not started |
 | 4. Connections | 3 | Complete diagrams, with lines and arrows routed around boxes | Not started |
 | 5. Widget and viewer | 3 | `drawtui-ratatui` and `drawtui view FILE`, with scrolling and hit-testing | Not started |
