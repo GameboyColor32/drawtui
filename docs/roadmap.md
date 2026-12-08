@@ -43,7 +43,7 @@ Each arrow is a dependency. The gate that closes each phase is listed under it b
 | 0. Skeleton | nothing | A workspace that builds on native and wasm32 | Done |
 | 1. Decode and parse | 0 | `drawtui dump FILE` lists each page's cells | Done |
 | 2. Resolve | 1 | `drawtui dump --model` prints the resolved diagram | Done |
-| 3. Boxes on screen | 2 | `drawtui FILE` prints boxes, labels and colours | Not started |
+| 3. Boxes on screen | 2 | `drawtui FILE` prints boxes, labels and colours | Done |
 | 4. Connections | 3 | Complete diagrams, with lines and arrows routed around boxes | Not started |
 | 5. Widget and viewer | 3 | `drawtui-ratatui` and `drawtui view FILE`, with scrolling and hit-testing | Not started |
 | 6. JSON and PNG | 3 | `--format json` and `--format png` | Not started |
@@ -97,13 +97,13 @@ Gate: unit tests per style key and per HTML tag; expected diagnostics for every 
 
 The first usable output: boxes, labels and colours in the terminal.
 
-- [ ] Compress fit with snapping (Q6); `--fit scale`
-- [ ] Optional `--max-width` (Q7)
-- [ ] Label wrapping by grapheme and display width; alignment; truncation marker
-- [ ] Raster: fills, borders, labels; glyph profiles `Ascii`, `Unicode` and `Latin1Box`
-- [ ] Colour rules and `--theme` (Q10)
-- [ ] Text and ANSI writers, colour depth detection, `drawtui FILE`
-- [ ] Property tests: order, alignment and containment survive the fit
+- [x] Compress fit with snapping (Q6); `--fit scale`
+- [x] Optional `--max-width` (Q7)
+- [x] Label wrapping by grapheme and display width; alignment; truncation marker
+- [x] Raster: fills, borders, labels; glyph profiles `Ascii`, `Unicode` and `Latin1Box`
+- [x] Colour rules and `--theme` (Q10)
+- [x] Text and ANSI writers, colour depth detection, `drawtui FILE`
+- [x] Property tests: order, alignment and containment survive the fit
 
 Gate: snapshots of every corpus file in all three glyph profiles, and the property tests pass.
 

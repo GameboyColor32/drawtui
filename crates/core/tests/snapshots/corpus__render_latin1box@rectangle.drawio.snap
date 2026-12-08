@@ -1,0 +1,12 @@
+---
+source: crates/core/tests/corpus.rs
+expression: "render_text(input, GlyphProfile::Latin1Box)"
+input_file: corpus/rectangle.drawio
+---
+pages: 1
+
+== Page-1 (15x4)
+┌─────────────┐
+│    Hello    │
+│             │
+└─────────────┘

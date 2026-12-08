@@ -161,8 +161,9 @@ pub enum NodeKind {
     Container,
     /// A container with its title in a header.
     Swimlane {
-        /// Rows taken by the header, border included.
-        header_rows: u16,
+        /// The header, borders included: across the top, or down the left
+        /// side for a vertical lane. The label sits inside it.
+        header: Rect,
     },
 }
 
@@ -200,23 +201,61 @@ pub enum Marker {
 }
 
 /// A label: lines of styled text inside a rectangle.
+///
+/// Layout wraps the lines to the rectangle's width and places the rectangle
+/// for the vertical alignment. A line wider than the rectangle, or lines
+/// beyond its height, are cut by [`raster`](crate::raster) with the glyph
+/// profile's truncation marker; the Scene keeps the full text.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct Label {
-    /// The cells the text occupies.
+    /// The cells the text occupies: the full width of the space for it, and
+    /// as many rows as there are lines, or as fit.
     pub rect: Rect,
     /// Lines from top to bottom; list markers are part of the text.
     pub lines: Vec<Vec<Span>>,
+    /// Where each line sits within the rectangle's width.
+    pub align: Align,
+}
+
+/// Horizontal alignment of a label's lines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum Align {
+    /// Against the left edge.
+    Left,
+    /// Centred, as draw.io does by default.
+    #[default]
+    Center,
+    /// Against the right edge.
+    Right,
 }
 
 /// A run of text with one style.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct Span {
-    /// The text.
+    /// The text. Empty for a [`SpanKind::Rule`]; `|` for a
+    /// [`SpanKind::Separator`].
     pub text: String,
     /// Its style.
     pub style: TextStyle,
+    /// Text, or a line drawn in the glyph profile's characters.
+    pub kind: SpanKind,
+}
+
+/// What a span draws.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum SpanKind {
+    /// Its text.
+    #[default]
+    Text,
+    /// A horizontal line across the label, from an HTML `<hr>`. Alone on
+    /// its line.
+    Rule,
+    /// The one-cell vertical line between two table cells.
+    Separator,
 }
 
 /// How a span of text looks.
@@ -263,6 +302,16 @@ pub enum Color {
     Default,
     /// An explicit colour.
     Rgb(u8, u8, u8),
+    /// A colour with a different version for dark backgrounds, as the page's
+    /// adaptive colours setting gives it (Q10). [`raster`](crate::raster)
+    /// picks one for [`RasterOptions::theme`](crate::RasterOptions::theme),
+    /// so a [`Grid`](crate::Grid) never holds this variant.
+    Adaptive {
+        /// The colour on a light background, as drawn in draw.io.
+        light: (u8, u8, u8),
+        /// The colour on a dark background.
+        dark: (u8, u8, u8),
+    },
 }
 
 #[cfg(test)]

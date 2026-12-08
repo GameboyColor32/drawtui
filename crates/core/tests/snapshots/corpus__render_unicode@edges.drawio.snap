@@ -1,0 +1,19 @@
+---
+source: crates/core/tests/corpus.rs
+expression: "render_text(input, GlyphProfile::Unicode)"
+input_file: corpus/edges.drawio
+---
+pages: 1
+
+== Page-1 (35x11)
+┌────────┐
+│   A    │
+└────────┘
+
+
+
+
+
+                         ┌────────┐
+                         │   B    │
+                         └────────┘

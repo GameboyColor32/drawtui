@@ -1,0 +1,31 @@
+---
+source: crates/core/tests/corpus.rs
+expression: "render_text(input, GlyphProfile::Latin1Box)"
+input_file: corpus/shapes.drawio
+---
+pages: 1
+
+== Page-1 (85x23)
+┌─────────────┐     ╭─────────────╮     ╭────────────────╮     ╭────────╮
+│  Rectangle  │     │   Rounded   │     │    Ellipse     │     │ Circle │
+│             │     │             │     │                │     │        │
+└─────────────┘     ╰─────────────╯     ╰────────────────╯     ╰────────╯
+
+
+  Text              ┌┄┄┄┄┄┄┐            ┌┄┄┄┄┄┄┄┄┄┐            ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐
+                    ┆ Logo ┆            ┆ [image] ┆            ┆ Labelled icon      ┆
+                    ┆      ┆            ┆         ┆            ┆                    ┆
+                    └┄┄┄┄┄┄┘            └┄┄┄┄┄┄┄┄┄┘            └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘
+
+
+
+┌─────────────┐     ┌─────────────┐     ┌────────────────┐     ┌────────┐
+│  Decision   │     │  Database   │     │     Cloud      │     │ Lambda │
+└─────────────┘     └─────────────┘     └────────────────┘     └────────┘
+
+
+
+┌─────────────┐     ┏┅┅┅┅┅┅┅┅┅┅┅┅┅┓
+│ No defaults │     ┇ Dashed and  ┇         No border
+│             │     ┇    heavy    ┇
+└─────────────┘     ┗┅┅┅┅┅┅┅┅┅┅┅┅┅┛

@@ -1,0 +1,342 @@
+//! One axis of the fit (Q6): pixel boundaries to cell positions.
+//!
+//! The boundaries of every box are sorted and snapped into stops; each gap
+//! between two stops is a band, as wide as the gap once scaled and at least
+//! one cell. A box spans a run of bands, and when it needs more cells than
+//! they give, the shortfall is spread over them, narrowest boxes first. The
+//! position of a boundary depends only on the boundary, so order, alignment
+//! and containment survive.
+
+use std::cmp::Ordering;
+
+/// A box's extent on one axis, and the cells it needs there.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Extent {
+    /// The low boundary, in pixels.
+    pub(crate) lo: f64,
+    /// The high boundary, in pixels; at least `lo`.
+    pub(crate) hi: f64,
+    /// The fewest cells the box may take.
+    pub(crate) need: u64,
+}
+
+/// How pixels become cells before growth.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Scale {
+    /// Pixels per cell; each band is at least one cell.
+    PxPerCell(f64),
+    /// Every band one cell: the most compact layout that keeps the order.
+    OneCellPerBand,
+}
+
+/// Where each extent landed: a half-open range of cells per extent, and the
+/// cells the axis takes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Fitted {
+    pub(crate) ranges: Vec<(u64, u64)>,
+    pub(crate) total: u64,
+}
+
+/// Fits `extents` on one axis. Boundaries closer than `snap` pixels to the
+/// first boundary of their stop merge into it, except that a box's high
+/// boundary never merges into the stop of its own low boundary, so every box
+/// with a positive size spans at least one band.
+pub(crate) fn fit(extents: &[Extent], snap: f64, scale: Scale) -> Fitted {
+    // (value, is_high, extent), with low boundaries before high ones at the
+    // same value.
+    let mut bounds: Vec<(f64, bool, usize)> = Vec::with_capacity(extents.len() * 2);
+    for (i, e) in extents.iter().enumerate() {
+        bounds.push((e.lo, false, i));
+        bounds.push((e.hi.max(e.lo), true, i));
+    }
+    bounds.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+
+    let mut stops: Vec<f64> = Vec::new();
+    let mut low_stop = vec![usize::MAX; extents.len()];
+    let mut high_stop = vec![0; extents.len()];
+    let mut i = 0;
+    while i < bounds.len() {
+        let value = bounds[i].0;
+        let mut j = i;
+        while j < bounds.len() && bounds[j].0.total_cmp(&value) == Ordering::Equal {
+            j += 1;
+        }
+        let group = &bounds[i..j];
+        let current = stops.len().checked_sub(1);
+        let new_stop = match current {
+            None => true,
+            Some(c) => {
+                value - stops[c] > snap
+                    || group.iter().any(|&(_, high, e)| high && low_stop[e] == c)
+            }
+        };
+        if new_stop {
+            stops.push(value);
+        }
+        let stop = stops.len() - 1;
+        for &(_, high, e) in group {
+            if high {
+                high_stop[e] = stop;
+            } else {
+                low_stop[e] = stop;
+            }
+        }
+        i = j;
+    }
+
+    // Natural band widths, rounded cumulatively so proportions hold over many
+    // bands, and at least one cell each.
+    let bands = stops.len().saturating_sub(1);
+    let mut widths = Fenwick::new(bands);
+    let mut previous = 0_u64;
+    for (k, pair) in stops.windows(2).enumerate() {
+        let width = match scale {
+            Scale::OneCellPerBand => 1,
+            Scale::PxPerCell(px) => {
+                let end = cells((pair[1] - stops[0]) / px).max(previous + 1);
+                let width = end - previous;
+                previous = end;
+                width
+            }
+        };
+        widths.add(k, k + 1, width);
+    }
+
+    // Narrowest first, so a container grows only for what its children did
+    // not already give it.
+    let mut order: Vec<usize> = (0..extents.len()).collect();
+    let natural: Vec<u64> = (0..extents.len())
+        .map(|e| widths.sum(low_stop[e], high_stop[e]))
+        .collect();
+    order.sort_by_key(|&e| (natural[e], e));
+    for e in order {
+        let (lo, hi) = (low_stop[e], high_stop[e]);
+        let span = (hi - lo) as u64;
+        if span == 0 {
+            continue;
+        }
+        let have = widths.sum(lo, hi);
+        let need = extents[e].need;
+        if need > have {
+            let short = need - have;
+            widths.add(lo, hi, short / span);
+            let rest = (short % span) as usize;
+            if rest > 0 {
+                widths.add(lo, lo + rest, 1);
+            }
+        }
+    }
+
+    let mut position = Vec::with_capacity(stops.len());
+    for k in 0..stops.len() {
+        position.push(widths.sum(0, k));
+    }
+    let ranges = (0..extents.len())
+        .map(|e| (position[low_stop[e]], position[high_stop[e]]))
+        .collect();
+    Fitted {
+        ranges,
+        total: position.last().copied().unwrap_or(0),
+    }
+}
+
+/// Rounds a non-negative number of cells, saturating.
+fn cells(value: f64) -> u64 {
+    if value.is_finite() && value > 0.0 {
+        // Saturating float-to-int conversion is the intent.
+        #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let rounded = value.round() as u64;
+        rounded
+    } else {
+        0
+    }
+}
+
+/// Band widths with range add and range sum in O(log n), so growing a box
+/// costs the same however many bands it spans. Two Fenwick trees, the usual
+/// construction; every sum fits in a u64 by far, since a band holds at most
+/// the cells the whole page may take.
+struct Fenwick {
+    b1: Vec<u64>,
+    b2: Vec<u64>,
+}
+
+impl Fenwick {
+    fn new(len: usize) -> Self {
+        Self {
+            b1: vec![0; len + 1],
+            b2: vec![0; len + 1],
+        }
+    }
+
+    fn update(tree: &mut [u64], index: usize, value: u64) {
+        let mut i = index + 1;
+        while i < tree.len() {
+            tree[i] = tree[i].wrapping_add(value);
+            i += i.isolate_lowest_one();
+        }
+    }
+
+    fn prefix_raw(tree: &[u64], index: usize) -> u64 {
+        let mut i = index;
+        let mut sum = 0_u64;
+        while i > 0 {
+            sum = sum.wrapping_add(tree[i]);
+            i -= i.isolate_lowest_one();
+        }
+        sum
+    }
+
+    /// Adds `value` to every band in `lo..hi`.
+    fn add(&mut self, lo: usize, hi: usize, value: u64) {
+        if lo >= hi || value == 0 {
+            return;
+        }
+        // Wrapping arithmetic: the trees hold terms that cancel out in
+        // `prefix`, and intermediate terms may wrap.
+        Self::update(&mut self.b1, lo, value);
+        Self::update(&mut self.b1, hi, value.wrapping_neg());
+        Self::update(&mut self.b2, lo, value.wrapping_mul(lo as u64));
+        Self::update(
+            &mut self.b2,
+            hi,
+            value.wrapping_neg().wrapping_mul(hi as u64),
+        );
+    }
+
+    /// The sum of bands `0..end`.
+    fn prefix(&self, end: usize) -> u64 {
+        Self::prefix_raw(&self.b1, end)
+            .wrapping_mul(end as u64)
+            .wrapping_sub(Self::prefix_raw(&self.b2, end))
+    }
+
+    /// The sum of bands `lo..hi`.
+    fn sum(&self, lo: usize, hi: usize) -> u64 {
+        if lo >= hi {
+            0
+        } else {
+            self.prefix(hi).wrapping_sub(self.prefix(lo))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn extent(lo: f64, hi: f64, need: u64) -> Extent {
+        Extent { lo, hi, need }
+    }
+
+    const EIGHT: Scale = Scale::PxPerCell(8.0);
+
+    #[test]
+    fn fenwick_adds_and_sums_ranges() {
+        let mut tree = Fenwick::new(6);
+        tree.add(0, 6, 1);
+        tree.add(2, 4, 5);
+        assert_eq!(tree.sum(0, 6), 16);
+        assert_eq!(tree.sum(2, 3), 6);
+        assert_eq!(tree.sum(4, 6), 2);
+        assert_eq!(tree.sum(3, 3), 0);
+    }
+
+    #[test]
+    fn boxes_scale_without_needs() {
+        let fitted = fit(
+            &[extent(40.0, 160.0, 0), extent(200.0, 320.0, 0)],
+            5.0,
+            EIGHT,
+        );
+        assert_eq!(fitted.ranges, [(0, 15), (20, 35)]);
+        assert_eq!(fitted.total, 35);
+    }
+
+    #[test]
+    fn close_boundaries_snap_together() {
+        let fitted = fit(&[extent(0.0, 80.0, 0), extent(3.0, 82.0, 0)], 5.0, EIGHT);
+        assert_eq!(fitted.ranges, [(0, 10), (0, 10)]);
+    }
+
+    #[test]
+    fn a_narrow_box_keeps_one_band() {
+        let fitted = fit(&[extent(0.0, 2.0, 0), extent(0.0, 80.0, 0)], 5.0, EIGHT);
+        assert_eq!(fitted.ranges[0], (0, 1));
+        assert_eq!(fitted.ranges[1].0, 0);
+        assert!(fitted.ranges[1].1 >= 10);
+    }
+
+    #[test]
+    fn only_the_bands_under_a_need_grow() {
+        // Three boxes in a row; the middle one needs 18 cells, not 10.
+        let fitted = fit(
+            &[
+                extent(0.0, 80.0, 0),
+                extent(120.0, 200.0, 18),
+                extent(240.0, 320.0, 0),
+            ],
+            5.0,
+            EIGHT,
+        );
+        assert_eq!(fitted.ranges, [(0, 10), (15, 33), (38, 48)]);
+    }
+
+    #[test]
+    fn a_container_grows_only_for_what_its_children_lack() {
+        let fitted = fit(
+            &[
+                extent(0.0, 200.0, 30),  // container: 25 cells, needs 30
+                extent(40.0, 120.0, 20), // child: 10 cells, needs 20
+            ],
+            5.0,
+            EIGHT,
+        );
+        // The child grows to 20 first, which already makes the container 35.
+        assert_eq!(fitted.ranges, [(0, 35), (5, 25)]);
+    }
+
+    #[test]
+    fn a_shortfall_spreads_evenly_from_the_left() {
+        let fitted = fit(
+            &[
+                extent(0.0, 8.0, 0),
+                extent(8.0, 16.0, 0),
+                extent(0.0, 16.0, 7),
+            ],
+            5.0,
+            EIGHT,
+        );
+        assert_eq!(fitted.ranges, [(0, 4), (4, 7), (0, 7)]);
+    }
+
+    #[test]
+    fn one_cell_per_band() {
+        let fitted = fit(
+            &[extent(0.0, 1000.0, 0), extent(400.0, 600.0, 4)],
+            5.0,
+            Scale::OneCellPerBand,
+        );
+        assert_eq!(fitted.ranges, [(0, 6), (1, 5)]);
+    }
+
+    #[test]
+    fn rounding_is_cumulative() {
+        // Ten 12 px bands at 8 px per cell: 15 cells in all, not 10 × 2.
+        let extents: Vec<Extent> = (0..10)
+            .map(|i| extent(f64::from(i) * 12.0, f64::from(i + 1) * 12.0, 0))
+            .collect();
+        assert_eq!(fit(&extents, 5.0, EIGHT).total, 15);
+    }
+
+    #[test]
+    fn nothing_to_fit() {
+        assert_eq!(
+            fit(&[], 5.0, EIGHT),
+            Fitted {
+                ranges: Vec::new(),
+                total: 0
+            }
+        );
+    }
+}

@@ -1,0 +1,18 @@
+---
+source: crates/core/tests/corpus.rs
+expression: "render_text(input, GlyphProfile::Unicode)"
+input_file: corpus/object-wrapper.drawio
+---
+pages: 1
+
+== Page-1 (35x10)
+╭─────────────╮     ┌─────────────┐
+│ API (core)  │     │   Legacy    │
+│             │     │   wrapper   │
+╰─────────────╯     └─────────────┘
+
+
+      API           ╭─────────────╮
+      v2            │   Ellipse   │
+                    │             │
+                    ╰─────────────╯

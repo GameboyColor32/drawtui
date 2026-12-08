@@ -10,22 +10,22 @@
 //! arm when matching an enum.
 //!
 //! ```
-//! use drawtui_core::{GlyphProfile, Options, RasterOptions, convert, raster};
+//! use drawtui_core::{GlyphProfile, Options, RasterOptions, convert, raster, write_text};
 //!
-//! let input = br#"<mxfile><diagram name="Page-1"/></mxfile>"#;
+//! let input = br#"<mxfile><diagram name="Page-1"><mxGraphModel><root>
+//!   <mxCell id="0"/><mxCell id="1" parent="0"/>
+//!   <mxCell id="2" value="API" vertex="1" parent="1">
+//!     <mxGeometry x="0" y="0" width="80" height="40" as="geometry"/>
+//!   </mxCell>
+//! </root></mxGraphModel></diagram></mxfile>"#;
 //! let pages = convert(input, &Options::default())?;
-//! let raster_opts = RasterOptions::default().with_glyphs(GlyphProfile::Ascii);
-//! for page in &pages {
-//!     let grid = raster(&page.scene, &raster_opts);
-//!     println!("{}: {}x{} cells", page.name, grid.width, grid.height);
-//! }
+//! let grid = raster(&pages[0].scene, &RasterOptions::default().with_glyphs(GlyphProfile::Ascii));
+//! assert_eq!(write_text(&grid), "+--------+\n|  API   |\n+--------+\n");
 //! # Ok::<(), drawtui_core::DecodeError>(())
 //! ```
 //!
-//! The pipeline is only partly written: [`convert`] decodes, parses and
-//! resolves every page and reports what it found as diagnostics, but layout
-//! is still to come, so each page's Scene is empty and [`raster`] returns a
-//! blank grid.
+//! Edges are not drawn yet: routing comes in a later release of the
+//! pipeline, so each Scene holds only nodes for now.
 //!
 //! Not made or endorsed by draw.io Ltd.
 
@@ -34,10 +34,13 @@ mod diagnostic;
 mod dump;
 mod error;
 mod grid;
+mod layout;
 mod options;
 mod parse;
+mod raster;
 mod resolve;
 mod scene;
+mod write;
 
 pub use diagnostic::{Diagnostic, DiagnosticCode, Severity};
 pub use error::{DecodeError, LimitKind};
@@ -46,9 +49,10 @@ pub use options::{
     Fit, GlyphProfile, LayoutOptions, Limits, Options, RasterOptions, RouterKind, Theme,
 };
 pub use scene::{
-    Color, Edge, Item, Label, Marker, Node, NodeKind, PageScene, Point, Rect, Scene, Size, Span,
-    Stroke, TextStyle, Weight,
+    Align, Color, Edge, Item, Label, Marker, Node, NodeKind, PageScene, Point, Rect, Scene, Size,
+    Span, SpanKind, Stroke, TextStyle, Weight,
 };
+pub use write::{ColorDepth, write_ansi, write_text};
 
 /// Converts a `.drawio` or `.drawio.svg` file into one [`Scene`] per page.
 ///
@@ -73,17 +77,14 @@ pub fn convert(input: &[u8], opts: &Options) -> Result<Vec<PageScene>, DecodeErr
                 index,
                 count,
             };
-            let (_model, resolved) = resolve::resolve(&document, info);
+            let (model, resolved) = resolve::resolve(&document, info);
             diagnostics.extend(resolved);
+            let (mut scene, laid_out) = layout::layout(&model, &opts.layout, &opts.limits);
+            diagnostics.extend(laid_out);
+            scene.diagnostics = diagnostics;
             PageScene {
                 name: page.name.clone(),
-                scene: Scene {
-                    schema: Scene::SCHEMA,
-                    size: Size::default(),
-                    background: Color::Default,
-                    items: Vec::new(),
-                    diagnostics,
-                },
+                scene,
             }
         })
         .collect();
@@ -141,15 +142,10 @@ pub fn dump_model(input: &[u8], opts: &Options) -> Result<String, DecodeError> {
 }
 
 /// Paints a [`Scene`] into a [`Grid`]: one glyph, colour pair and owner per
-/// cell.
+/// cell, in the glyph profile and for the theme `opts` give.
 #[must_use]
 pub fn raster(scene: &Scene, opts: &RasterOptions) -> Grid {
-    let _ = opts;
-    let mut grid = Grid::new(scene.size.width, scene.size.height);
-    for cell in &mut grid.cells {
-        cell.bg = scene.background;
-    }
-    grid
+    raster::raster(scene, opts)
 }
 
 #[cfg(test)]

@@ -1,0 +1,19 @@
+---
+source: crates/core/tests/corpus.rs
+expression: "render_text(input, GlyphProfile::Unicode)"
+input_file: corpus/placeholders.drawio
+---
+pages: 2
+
+== Services (35x8)
+┌─────────────────────────────────┐
+│                                 │
+│    Billing (payments) by Bo     │
+│      page 1 of 2: Services      │
+│         svc is 280x120          │
+│   %escaped% %missing% %date%    │
+│                                 │
+└─────────────────────────────────┘
+
+== Notes (15x2)
+On Notes
