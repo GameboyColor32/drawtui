@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 drawtui-core.workspace = true
+ratatui-core = "0.1.2"
 
 [lints]
 workspace = true

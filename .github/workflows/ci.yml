@@ -66,22 +66,29 @@ jobs:
           rustup default stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo build -p drawtui-core -p drawtui-ratatui --target wasm32-unknown-unknown --locked
-      - run: cargo build -p drawtui-wasm-size --profile wasm-size --target wasm32-unknown-unknown --locked
-      - name: Report the core's Wasm size
+      # Linking proves more than building: the probes export functions that
+      # run the core, and the core plus the widget, so nothing is stripped.
+      - run: cargo build -p drawtui-wasm-size -p drawtui-wasm-widget --profile wasm-size --target wasm32-unknown-unknown --locked
+      - name: Report the Wasm sizes
         run: |
-          wasm=target/wasm32-unknown-unknown/wasm-size/drawtui_wasm_size.wasm
-          raw=$(wc -c < "$wasm")
-          gz=$(gzip -9 -c "$wasm" | wc -c)
-          echo "drawtui-core Wasm: $raw bytes, $gz bytes gzipped"
           {
-            echo "### drawtui-core Wasm size"
+            echo "### Wasm size"
             echo
-            echo "| Build | Bytes |"
-            echo "| --- | ---: |"
-            echo "| Raw | $raw |"
-            echo "| Gzipped | $gz |"
+            echo "| Probe | Links | Raw bytes | Gzipped bytes |"
+            echo "| --- | --- | ---: | ---: |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for probe in size:drawtui-core widget:drawtui-core+drawtui-ratatui; do
+            name=${probe%%:*}
+            links=${probe#*:}
+            wasm=target/wasm32-unknown-unknown/wasm-size/drawtui_wasm_$name.wasm
+            raw=$(wc -c < "$wasm")
+            gz=$(gzip -9 -c "$wasm" | wc -c)
+            echo "$links Wasm: $raw bytes, $gz bytes gzipped"
+            echo "| \`tools/wasm-$name\` | $links | $raw | $gz |" >> "$GITHUB_STEP_SUMMARY"
+          done
+          {
             echo
-            echo "From \`tools/wasm-size\`, built with \`--profile wasm-size\`."
+            echo "Built with \`--profile wasm-size\`."
           } >> "$GITHUB_STEP_SUMMARY"
 
   fuzz:
