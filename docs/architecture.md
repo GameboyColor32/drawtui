@@ -318,7 +318,7 @@ One Cargo workspace of four crates, so heavy dependencies never reach the core (
 | --- | --- | --- | --- |
 | `drawtui-core` | library | `roxmltree`, `miniz_oxide`, `base64`, `percent-encoding`, `unicode-width`, `unicode-segmentation`; optional `serde`, `serde_json` | Yes, checked in CI |
 | `drawtui-ratatui` | library | core, `ratatui-core` | Yes, checked in CI |
-| `drawtui-png` | library | core, a font rasteriser (`ab_glyph` or `fontdue`), `png`, a bundled OFL font | Not required |
+| `drawtui-png` | library | core, a font rasteriser (`ab_glyph` or `fontdue`), `png`, a bundled monospace font under MIT or Apache-2.0 (Q17) | Not required |
 | `drawtui` | binary | core, png, `clap`; for `view`, the widget crate, `ratatui` and `crossterm` | No |
 
 ```
@@ -443,7 +443,7 @@ All 20 questions are decided. The table records each decision, and the notes bel
 | Q14 | JavaScript package | Not in v1 | Decided |
 | Q15 | Widget interaction | Scrolling on both axes and hit-testing | Decided |
 | Q16 | Performance targets | 300 cells: under 100 ms native, under 500 ms in Chrome. Measured after phase 4 at 60 ms native for 150 boxes and 150 edges (`crates/core/tests/perf.rs`); Chrome not yet measured | Decided |
-| Q17 | Licence | MIT; `drawtui-core` also ships draw.io's stylesheet, which stays Apache-2.0 | Decided |
+| Q17 | Licence | MIT; `drawtui-core` also ships draw.io's stylesheet, which stays Apache-2.0. The font `drawtui-png` bundles must be under MIT or Apache-2.0 too, not OFL, so no third licence enters the packages | Decided |
 | Q18 | Repository and publishing | Private until 0.1.0, then public with the crates.io release | Decided |
 | Q19 | Test corpus | Own small files committed; private real-world diagrams checked locally, never committed | Decided |
 | Q20 | Embedding in apps | Each app plans its own integration; this project's code, docs and plans name no app | Decided |

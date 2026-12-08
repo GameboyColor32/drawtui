@@ -136,7 +136,7 @@ Gate: `view` runs on every corpus file, and the widget builds for wasm32.
 Proof that the Scene serves outputs other than a terminal.
 
 - [ ] `serde` on the public types; `--format json`
-- [ ] PNG exporter: a bundled OFL monospace font; box, block and braille glyphs drawn as shapes; `--format png` (Q13)
+- [ ] PNG exporter: a bundled monospace font under MIT or Apache-2.0, not OFL (Q17); box, block and braille glyphs drawn as shapes; `--format png` (Q13)
 
 Gate: the JSON round-trips, and every corpus PNG is checked by eye.
 
@@ -147,7 +147,7 @@ Public, documented and installable.
 - [ ] README: what it does, the fidelity contract, the draw.io disclaimer, screenshots
 - [ ] docs.rs documentation and an example for every public type
 - [ ] A local run on private real-world diagrams, never committed, and fixes for what it finds (Q19)
-- [ ] Each crate's package carries `LICENSE-MIT`, and `drawtui-core`'s also `LICENSE-APACHE` for the bundled stylesheet (Q17)
+- [ ] Each crate's package carries `LICENSE-MIT`, `drawtui-core`'s also `LICENSE-APACHE` for the bundled stylesheet, and `drawtui-png`'s the bundled font's licence and notice (Q17)
 - [ ] Repository made public; crates published in dependency order (Q18)
 
 Gate: `cargo install drawtui` works on a clean machine.
