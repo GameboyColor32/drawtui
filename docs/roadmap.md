@@ -45,7 +45,7 @@ Each arrow is a dependency. The gate that closes each phase is listed under it b
 | 2. Resolve | 1 | `drawtui dump --model` prints the resolved diagram | Done |
 | 3. Boxes on screen | 2 | `drawtui FILE` prints boxes, labels and colours | Done |
 | 4. Connections | 3 | Complete diagrams, with lines and arrows routed around boxes | Done |
-| 5. Widget and viewer | 3 | `drawtui-ratatui` and `drawtui view FILE`, with scrolling and hit-testing | Not started |
+| 5. Widget and viewer | 3 | `drawtui-ratatui` and `drawtui view FILE`, with scrolling and hit-testing | Done |
 | 6. JSON and PNG | 3 | `--format json` and `--format png` | Not started |
 | 7. Release 0.1.0 | 4, 5, 6 | 0.1.0 on crates.io; repository public | Not started |
 
@@ -124,10 +124,10 @@ Gate: no line crosses a box anywhere in the corpus, and the worst file stays und
 
 Scroll through any diagram, and know what is under the mouse.
 
-- [ ] `SceneView` stateful widget: scrolls on both axes and copies only the visible window
-- [ ] `item_at(x, y)` hit-testing (Q15)
-- [ ] `drawtui view FILE`: a full-screen viewer with keyboard and mouse scrolling and page switching (Q7)
-- [ ] Widget built for wasm32, with `critical-section` and its `std` feature
+- [x] `SceneView` stateful widget: scrolls on both axes and copies only the visible window
+- [x] `item_at(state, position)` hit-testing (Q15)
+- [x] `drawtui view FILE`: a full-screen viewer with keyboard and mouse scrolling and page switching (Q7)
+- [x] Widget built and linked for wasm32 by `tools/wasm-widget`. It needs no `critical-section`: only apps that turn on ratatui's `layout-cache` must add it, with its `std` feature
 
 Gate: `view` runs on every corpus file, and the widget builds for wasm32.
 
