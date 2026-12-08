@@ -39,6 +39,9 @@ pub(crate) struct Cell {
     pub(crate) target: Option<String>,
     /// False for `visible="0"`.
     pub(crate) visible: bool,
+    /// True for `collapsed="1"`: a folded container, whose children are
+    /// hidden.
+    pub(crate) collapsed: bool,
     pub(crate) geometry: Option<Geometry>,
     /// The wrapper's `link`.
     pub(crate) link: Option<String>,
@@ -72,9 +75,21 @@ pub(crate) struct PxPoint {
 }
 
 /// A style string, split but not interpreted, in order.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Debug, PartialEq)]
 pub(crate) struct Style {
+    /// False when the string starts with `;`, which tells draw.io to start
+    /// from an empty style instead of the default vertex or edge style.
+    pub(crate) defaults: bool,
     pub(crate) entries: Vec<StyleEntry>,
+}
+
+impl Default for Style {
+    fn default() -> Self {
+        Self {
+            defaults: true,
+            entries: Vec::new(),
+        }
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -101,14 +116,17 @@ impl Style {
                 None => StyleEntry::Named(token.to_owned()),
             })
             .collect();
-        Self { entries }
+        Self {
+            defaults: !style.starts_with(';'),
+            entries,
+        }
     }
 }
 
 impl fmt::Display for Style {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (i, entry) in self.entries.iter().enumerate() {
-            if i > 0 {
+            if i > 0 || !self.defaults {
                 f.write_str("; ")?;
             }
             match entry {
@@ -259,6 +277,7 @@ impl Reader<'_> {
             source: owned("source"),
             target: owned("target"),
             visible: attr("visible") != Some("0"),
+            collapsed: attr("collapsed") == Some("1"),
             ..Cell::default()
         };
         if let Some(w) = wrapper {
@@ -540,13 +559,26 @@ mod tests {
             ]
         );
         assert_eq!(style.to_string(), "text; html=1; image=data:x,a=b; ellipse");
+        assert!(style.defaults);
         assert!(Style::parse("").entries.is_empty());
+        assert!(Style::parse("").defaults);
+    }
+
+    #[test]
+    fn leading_semicolon_drops_the_defaults() {
+        let style = Style::parse(";rounded=1");
+        assert!(!style.defaults);
+        assert_eq!(style.to_string(), "; rounded=1");
+        assert!(
+            Style::parse(" ;x=1").defaults,
+            "only a first character counts"
+        );
     }
 
     #[test]
     fn reads_a_vertex_with_geometry() {
         let xml = model(&format!(
-            r#"{BASE}<mxCell id="2" value="Hi" style="rounded=1" vertex="1" parent="1" visible="0">
+            r#"{BASE}<mxCell id="2" value="Hi" style="rounded=1" vertex="1" parent="1" visible="0" collapsed="1">
                  <mxGeometry x="10" y="-20.5" width="120" height="60" as="geometry"/>
                </mxCell>"#
         ));
@@ -554,7 +586,7 @@ mod tests {
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
         let cell = &doc.cells[2];
         assert_eq!(cell.value.as_deref(), Some("Hi"));
-        assert!(cell.vertex && !cell.edge && !cell.visible);
+        assert!(cell.vertex && !cell.edge && !cell.visible && cell.collapsed);
         let g = cell.geometry.as_ref().unwrap();
         assert_eq!((g.x, g.y, g.width, g.height), (10.0, -20.5, 120.0, 60.0));
     }

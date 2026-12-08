@@ -37,4 +37,6 @@ Licensed under either of
 
 at your option.
 
+`crates/core/src/resolve/default-styles.xml` is a copy of draw.io's default stylesheet, Copyright JGraph Ltd, under the Apache License, Version 2.0 only. Its source is recorded at the top of `crates/core/src/resolve/style.rs`.
+
 Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 licence, shall be dual licensed as above, without any additional terms or conditions.
