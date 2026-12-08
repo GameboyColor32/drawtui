@@ -1,7 +1,7 @@
 //! Raster tests: glyphs, junctions, labels and colours.
 
 use super::*;
-use crate::{Node, Span, TextStyle, write_text};
+use crate::{Edge, Node, Point, Span, TextStyle, write_text};
 
 fn node(rect: Rect, kind: NodeKind) -> Node {
     Node {
@@ -263,4 +263,92 @@ fn ascii_dashes_alternate() {
         draw(&scene(6, 2, vec![n]), GlyphProfile::Ascii),
         "+ - -+\n+ - -+\n"
     );
+}
+
+fn edge(path: &[(u16, u16)], source: Option<&str>, target: Option<&str>) -> Edge {
+    Edge {
+        id: "e".into(),
+        source: source.map(Into::into),
+        target: target.map(Into::into),
+        path: path.iter().map(|&(x, y)| Point::new(x, y)).collect(),
+        stroke: Some(Stroke::default()),
+        start: Marker::None,
+        end: Marker::Arrow,
+        labels: Vec::new(),
+    }
+}
+
+fn with_edges(width: u16, height: u16, nodes: Vec<Node>, edges: Vec<Edge>) -> Scene {
+    let mut s = scene(width, height, nodes);
+    s.items.extend(edges.into_iter().map(Item::Edge));
+    s
+}
+
+#[test]
+fn edges_join_borders_and_stop_short_for_arrowheads() {
+    // From the right side of one box to the left side of another, then a
+    // loose edge with an arrowhead at each end.
+    let mut loose = edge(&[(0, 4), (6, 4)], None, None);
+    loose.start = Marker::Arrow;
+    let s = with_edges(
+        10,
+        5,
+        vec![
+            node(Rect::new(0, 0, 3, 3), NodeKind::Rect),
+            node(Rect::new(7, 0, 3, 3), NodeKind::Rect),
+        ],
+        vec![edge(&[(2, 1), (7, 1)], Some("a"), Some("b")), loose],
+    );
+    assert_eq!(
+        draw(&s, GlyphProfile::Unicode),
+        "┌─┐    ┌─┐\n│ ├───▶│ │\n└─┘    └─┘\n\n◀─────▶\n"
+    );
+    assert_eq!(
+        draw(&s, GlyphProfile::Ascii),
+        "+-+    +-+\n| +--->| |\n+-+    +-+\n\n<----->\n"
+    );
+    assert_eq!(
+        draw(&s, GlyphProfile::Latin1Box),
+        "┌─┐    ┌─┐\n│ ├───>│ │\n└─┘    └─┘\n\n<─────>\n"
+    );
+}
+
+#[test]
+fn edge_corners_and_vertical_arrowheads() {
+    let mut up = edge(&[(4, 4), (4, 0)], None, None);
+    up.end = Marker::Arrow;
+    let mut dashed = edge(&[(0, 0), (0, 2), (2, 2), (2, 4)], None, None);
+    dashed.stroke = Some(Stroke {
+        dashed: true,
+        ..Stroke::default()
+    });
+    let s = with_edges(5, 5, Vec::new(), vec![up, dashed]);
+    assert_eq!(
+        draw(&s, GlyphProfile::Unicode),
+        "┆   ▲\n┆   │\n└┄┐ │\n  ┆ │\n  ▼ │\n"
+    );
+}
+
+#[test]
+fn a_hidden_line_still_shows_its_labels() {
+    let mut e = edge(&[(0, 0), (6, 0)], None, None);
+    e.stroke = None;
+    e.labels
+        .push(text_label(Rect::new(2, 0, 3, 1), &["mid"], Align::Center));
+    let s = with_edges(7, 1, Vec::new(), vec![e]);
+    assert_eq!(draw(&s, GlyphProfile::Unicode), "  mid\n");
+}
+
+#[test]
+fn edge_labels_cover_their_line_and_record_the_edge() {
+    let mut e = edge(&[(0, 0), (6, 0)], None, None);
+    e.end = Marker::None;
+    e.labels
+        .push(text_label(Rect::new(2, 0, 3, 1), &["mid"], Align::Center));
+    let grid = raster(
+        &with_edges(7, 1, Vec::new(), vec![e]),
+        &RasterOptions::default(),
+    );
+    assert_eq!(write_text(&grid), "──mid──\n");
+    assert!(grid.cells.iter().all(|c| c.owner == Some(0)));
 }

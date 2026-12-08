@@ -4,21 +4,22 @@ Render draw.io diagrams in the terminal.
 
 drawtui is not made or endorsed by draw.io Ltd. It reads files saved by draw.io, and names draw.io only to say so.
 
-**Status: in development, nothing renders yet.** The design is in [docs/architecture.md](docs/architecture.md) and the plan in [docs/roadmap.md](docs/roadmap.md).
+**Status: in development, not released.** `drawtui FILE` prints a diagram; the viewer, the widget and the JSON and PNG exports are still to come. The design is in [docs/architecture.md](docs/architecture.md) and the plan in [docs/roadmap.md](docs/roadmap.md).
 
-## What it will do
+## What it does
 
 drawtui reads `.drawio` and `.drawio.svg` files and draws each page with terminal characters: boxes, labels and colours, and the lines and arrows between them.
 
 ```
-┌────────┐      ┌─────┐
-│ Client │─────▶│ API │
-└────────┘      └──┬──┘
-                   │
-                   ▼
-                ┌─────┐
-                │ DB  │
-                └─────┘
+┌────────┐          ┌─────┐
+│ Client ├─────────▶│ API │
+└────────┘          └──┬──┘
+                       │
+                       │
+                       ▼
+                    ┌─────┐
+                    │ DB  │
+                    └─────┘
 ```
 
 | Crate | What it is |

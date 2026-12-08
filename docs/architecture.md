@@ -68,11 +68,11 @@ Recommendation: C by default, A behind `--fit scale`.
 
 ### How compress works
 
-1. Collect the left and right x of every visible vertex, plus every waypoint x. Merge values closer than the snap tolerance (default 5 px, half of draw.io's default grid), except that a box's right edge never merges into its own left edge.
+1. Collect the left and right x of every visible vertex, plus each waypoint or loose edge end in empty space, outside every vertex on that axis. Merge values closer than the snap tolerance (default 5 px, half of draw.io's default grid), except that a box's right edge never merges into its own left edge.
 2. Sort them. Each gap between two neighbouring values is a column band, as wide as the gap once scaled (8 px per column), and at least 1 cell. Widths are rounded cumulatively, so proportions hold across many bands.
 3. Each vertex spans a run of bands and needs room for its label: the longest line for a label that does not wrap, the longest word for one that does, plus padding and borders (4 columns for a bordered box). A shortfall is spread evenly over its bands, from the left, narrowest vertices first, so a container grows only for what its children did not already give it.
 4. Labels wrap to the final widths. Rows are built the same way on y, at 16 px per row, each vertex needing its line count plus its borders; a swimlane's header is a band of its own.
-5. Points between two values map linearly within their band, so waypoints and label anchors follow the same mapping.
+5. Points between two values map linearly within their band, so a waypoint at the middle of a box stays at its middle row or column, and one between two boxes keeps a lane of its own.
 
 The new x depends only on the old x, and y only on y. So aligned shapes stay aligned, left stays left, and a horizontal segment stays horizontal. Cell rectangles are half-open, so two boxes that touch in draw.io sit side by side, each with its own border.
 
@@ -138,22 +138,22 @@ Each stage degrades instead of failing. Only undecodable input is an error; ever
 
 1. **Fit**: compress or scale gives every vertex a cell rectangle, and a mapping for any other point.
 2. **Labels**: wrap by word, then by grapheme cluster, by display width (`unicode-segmentation`, `unicode-width`), and align per `align` and `verticalAlign`. A label that still does not fit is reported with `label-truncated` and kept whole in the Scene; raster cuts it with the profile's marker, since the marker's width depends on the profile.
-3. **Ports**: each edge end sits on its shape's border, at the mapped connection point or on the side facing the other end. The arrowhead takes the cell just outside.
-4. **Routing** (Q8): orthogonal A\* on the grid, behind a Router trait so draw.io's own routers can be added later as a setting. Cost is length plus penalties for bends, crossings and shared lanes. Boxes and labels are obstacles, mapped waypoints are forced via-points, and each edge has a work cap.
-5. **Edge labels**: at the mapped position along the route, else the nearest free cells, else dropped with a diagnostic.
+3. **Ports**: an edge end on a vertex sits on its border. A connection point fixes the cell: on the side nearest the point, at the point's place along it. Otherwise any border cell but the corners will do, each costing its distance from the middle of its side, so the router picks the side and the cell, and parallel edges spread along a side. A loop leaves on the right and comes back on top. An end on another edge joins its route, three cells or more from that route's ends; a loose end sits at its fitted point, moved out of any box it falls in. The arrowhead takes the cell just outside the border.
+4. **Routing** (Q8): orthogonal A\* on the grid, behind a Router trait so draw.io's own routers can be added later as a setting. Each step costs 1, plus 3 for a turn, 10 for crossing another edge, 20 for running along one, 20 for each cell of a container's border, and 1 next to a box, so lines keep to the middle of a gap. Boxes and node labels are obstacles, except the inside of the containers around the edge's ends, whose borders the route crosses. Mapped waypoints are via-points. Each edge has a work cap, and the page 32 times that; an edge without a route within them is drawn straight with `edge-unrouted`. Routes may use two rows and columns around the page, which then grows.
+5. **Edge labels**: at their place along the route, pushed across it and by their offset, centred on the line. A label may cover its own line where it runs straight, but no corner, junction, arrowhead, other line, box or label; else it takes the nearest free cells, up to 6 away, else it is dropped with `label-dropped`.
 
-Edges route in document order with fixed tie-breaks, so the result is deterministic.
+Edges route in document order, those ending on another edge last, with fixed tie-breaks, so the result is deterministic.
 
 ### raster
 
-- Paints in order: fills, then borders and edges into a line canvas, then arrowheads, then labels on top. A fill covers the border cells too, so a filled box reads as one block of colour.
+- Paints in order: fills, then borders and edges into a line canvas, then arrowheads, then labels on top. A fill covers the border cells too, so a filled box reads as one block of colour. An edge meets the border it leaves in a junction glyph (`├ ┬`), and stops one cell short of an arrowhead.
 - The line canvas stores, per cell, which of the four directions a line leaves in and its weight. A lookup table turns that into the right junction glyph (`┼ ┬ ├`); crossings follow Q9.
 - Glyphs come from the chosen profile. Colours stay `Default` or RGB until an exporter reduces them.
 - Every cell records which Scene item painted it, for hit-testing.
 
 ### Diagnostics
 
-`Diagnostic { severity, code, cell_id, message }`, with stable codes such as `shape-fallback`, `label-truncated`, `rotation-ignored`, `edge-unrouted` and `limit-exceeded`. Decode and parse add `page-undecodable`, `missing-id`, `duplicate-id`, `missing-parent`, `parent-cycle` and `invalid-number`; resolve adds `invalid-color`, `property-ignored`, `missing-terminal` and `unsupported-parent`; layout adds `width-exceeded`. Severity is `Warning` when an element is drawn differently, and `Error` when it is missing from the output; the conversion succeeds either way. The CLI prints a one-line count to stderr, and the full list with `--diagnostics`.
+`Diagnostic { severity, code, cell_id, message }`, with stable codes such as `shape-fallback`, `label-truncated`, `rotation-ignored`, `edge-unrouted` and `limit-exceeded`. Decode and parse add `page-undecodable`, `missing-id`, `duplicate-id`, `missing-parent`, `parent-cycle` and `invalid-number`; resolve adds `invalid-color`, `property-ignored`, `missing-terminal` and `unsupported-parent`; layout adds `width-exceeded` and `label-dropped`. Severity is `Warning` when an element is drawn differently, and `Error` when it is missing from the output; the conversion succeeds either way. The CLI prints a one-line count to stderr, and the full list with `--diagnostics`.
 
 ## Data model and public API
 
@@ -231,13 +231,13 @@ pub struct Node {
 #[non_exhaustive]
 pub struct Edge {
     pub id: String,
-    pub source: Option<String>,
+    pub source: Option<String>, // the node or edge it starts at; None when loose
     pub target: Option<String>,
-    pub path: Vec<Point>,       // orthogonal polyline, in cells
-    pub stroke: Stroke,
+    pub path: Vec<Point>,       // ends and corners, in cells; an end on a node is on its border
+    pub stroke: Option<Stroke>, // None: the line is hidden but its labels show
     pub start: Marker,          // None | Arrow
     pub end: Marker,
-    pub label: Option<Label>,
+    pub labels: Vec<Label>,     // its own, then its label children
 }
 
 pub struct Label { pub rect: Rect, pub lines: Vec<Vec<Span>>, pub align: Align } // full text; raster cuts it
@@ -346,13 +346,13 @@ The same bytes and options give byte-identical output on every platform: stable 
 
 ### Limits
 
-`Limits` is on by default. It caps input bytes, decompressed bytes, pages, XML nodes, cells per page, nesting depth, coordinate size, output cells and router work per edge. Size limits fail the decode; per-cell limits skip the cell with a diagnostic. The core never opens a network connection.
+`Limits` is on by default. It caps input bytes, decompressed bytes, pages, XML nodes, cells per page, nesting depth, coordinate size, output cells and router work per edge (and so per page). Size limits fail the decode; per-cell limits skip the cell with a diagnostic. The core never opens a network connection.
 
 ### Testing
 
 - Snapshots (`insta`) of the text writer for every corpus file and profile, and ANSI snapshots for colour.
 - The corpus is drawn for the project, one small file per feature (Q19).
-- Property tests (`proptest`): random rectangles keep their order, alignment and containment after fitting, and no new overlap appears.
+- Property tests (`proptest`): random rectangles keep their order, alignment and containment after fitting, and no new overlap appears; random boxes and edges never give a line through a box, unless the edge is reported unrouted.
 - Fuzzing (`cargo-fuzz`) from decode to raster: no panic, and limits hold.
 - A look at rendered output at the end of each phase, because text checks cannot see a missing glyph.
 
@@ -367,6 +367,8 @@ The README promises three levels. Anything outside them is out of scope, not a b
 Known limitations of v1:
 
 - Where no free lane exists, parallel edges share cells and look like one line. A crossing and a rare four-way join both show as ┼ (Q9).
+- To avoid crossing other lines, a route can take a long way round, along the edge of the page.
+- An edge's line does not grow the gap it runs through, so a long edge label between two close boxes moves beside the line.
 - Tables draw a border per cell, so inner borders can look doubled.
 - Emoji and some CJK text can misalign where the terminal's width table differs from `unicode-width`.
 - A font without box-drawing glyphs breaks every profile except `Ascii`.
@@ -382,7 +384,7 @@ These conventions apply everywhere unless a decision says otherwise.
 - `fontStyle` bits map to modifiers: 1 bold, 2 italic, 4 underline, 8 strikethrough. `fontSize` is ignored without a diagnostic, since nearly every file sets it.
 - A `strokeWidth` of 3 or more draws heavy lines.
 - Every arrow type except `none` draws the one arrowhead glyph. An edge with no `endArrow` key gets one, as in draw.io.
-- Loose edge ends use their stored points. An edge attached to another edge is drawn loose, with a diagnostic.
+- Loose edge ends use their stored points. An edge attached to another edge joins that edge's route.
 - The CLI renders the first page. `--page N` picks another; `--page all` prints every page, each under a title line.
 - There is no width limit by default: the drawing takes the size its text needs, and viewers scroll on both axes (Q7).
 - Only undecodable input fails; everything else degrades with a diagnostic.
@@ -410,7 +412,7 @@ All 20 questions are decided. The table records each decision, and the notes bel
 | Q13 | PNG in v1 | Yes, as the last phase before release | Decided |
 | Q14 | JavaScript package | Not in v1 | Decided |
 | Q15 | Widget interaction | Scrolling on both axes and hit-testing | Decided |
-| Q16 | Performance targets | 300 cells: under 100 ms native, under 500 ms in Chrome; revised after phase 4 | Decided |
+| Q16 | Performance targets | 300 cells: under 100 ms native, under 500 ms in Chrome. Measured after phase 4 at 60 ms native for 150 boxes and 150 edges (`crates/core/tests/perf.rs`); Chrome not yet measured | Decided |
 | Q17 | Licence | MIT; `drawtui-core` also ships draw.io's stylesheet, which stays Apache-2.0 | Decided |
 | Q18 | Repository and publishing | Private until 0.1.0, then public with the crates.io release | Decided |
 | Q19 | Test corpus | Own small files committed; private real-world diagrams checked locally, never committed | Decided |

@@ -1,16 +1,17 @@
 //! raster: the Scene to the Grid.
 //!
-//! Paints in layers: every fill in paint order, then every border into a
-//! line canvas, which turns the lines meeting in each cell into one junction
-//! glyph, then every label on top. Colours are resolved for the theme here
-//! (Q10), so the Grid holds only `Default` and `Rgb`.
+//! Paints in layers: every fill in paint order, then every border and edge
+//! into a line canvas, which turns the lines meeting in each cell into one
+//! junction glyph, then arrowheads, then every label on top. Colours are
+//! resolved for the theme here (Q10), so the Grid holds only `Default` and
+//! `Rgb`.
 
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::layout::text;
 use crate::{
-    Align, Color, GlyphProfile, Grid, Item, Label, Modifiers, NodeKind, RasterOptions, Rect, Scene,
-    SpanKind, Stroke, Theme, Weight,
+    Align, Color, Edge, GlyphProfile, Grid, Item, Label, Marker, Modifiers, NodeKind, Point,
+    RasterOptions, Rect, Scene, SpanKind, Stroke, Theme, Weight,
 };
 
 const UP: u8 = 1;
@@ -44,25 +45,56 @@ pub(crate) fn raster(scene: &Scene, opts: &RasterOptions) -> Grid {
     }
 
     let mut canvas = Canvas::new(grid.width, grid.height);
+    let pen = |stroke: Stroke, index: usize| Pen {
+        stroke,
+        color: for_theme(stroke.color, opts.theme),
+        owner: owner(index),
+    };
     for (index, item) in scene.items.iter().enumerate() {
-        let Item::Node(node) = item else { continue };
-        let Some(stroke) = node.border else { continue };
-        let pen = Pen {
-            stroke,
-            color: for_theme(stroke.color, opts.theme),
-            owner: owner(index),
-        };
-        canvas.rect(node.rect, &pen, node.kind == NodeKind::Rounded);
-        if let NodeKind::Swimlane { header } = node.kind {
-            canvas.header(node.rect, header, &pen);
+        match item {
+            Item::Node(node) => {
+                let Some(stroke) = node.border else { continue };
+                let pen = pen(stroke, index);
+                canvas.rect(node.rect, &pen, node.kind == NodeKind::Rounded);
+                if let NodeKind::Swimlane { header } = node.kind {
+                    canvas.header(node.rect, header, &pen);
+                }
+            }
+            Item::Edge(edge) => {
+                if let Some(stroke) = edge.stroke {
+                    canvas.edge(edge, &pen(stroke, index));
+                }
+            }
         }
     }
     canvas.paint(&mut grid, opts.glyphs);
 
     for (index, item) in scene.items.iter().enumerate() {
-        if let Item::Node(node) = item
-            && let Some(label) = &node.label
+        if let Item::Edge(edge) = item
+            && let Some(stroke) = edge.stroke
         {
+            let fg = for_theme(stroke.color, opts.theme);
+            for (at, from, to) in arrowheads(edge) {
+                let glyph = arrowhead(opts.glyphs, from, to);
+                put(
+                    &mut grid,
+                    at.x,
+                    at.y,
+                    glyph,
+                    fg,
+                    Modifiers::NONE,
+                    owner(index),
+                );
+            }
+        }
+    }
+
+    for (index, item) in scene.items.iter().enumerate() {
+        let labels = match item {
+            Item::Node(node) => node.label.as_slice(),
+            Item::Edge(edge) => &edge.labels,
+        };
+        for label in labels {
             paint_label(&mut grid, label, owner(index), opts);
         }
     }
@@ -217,6 +249,30 @@ impl Canvas {
         }
     }
 
+    /// An edge's line along its path. At an attached end with an arrowhead
+    /// the line stops one cell short, where the arrowhead goes.
+    fn edge(&mut self, edge: &Edge, pen: &Pen) {
+        let cells = path_cells(&edge.path);
+        let skip_start = edge.source.is_some() && edge.start == Marker::Arrow;
+        let skip_end = edge.target.is_some() && edge.end == Marker::Arrow;
+        let lo = usize::from(skip_start);
+        let hi = cells.len().saturating_sub(usize::from(skip_end));
+        if hi <= lo {
+            return;
+        }
+        for pair in cells[lo..hi].windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            let (from_a, from_b) = match (b.x.cmp(&a.x), b.y.cmp(&a.y)) {
+                (std::cmp::Ordering::Greater, _) => (RIGHT, LEFT),
+                (std::cmp::Ordering::Less, _) => (LEFT, RIGHT),
+                (_, std::cmp::Ordering::Greater) => (DOWN, UP),
+                _ => (UP, DOWN),
+            };
+            self.add(a.x, a.y, from_a, pen, false);
+            self.add(b.x, b.y, from_b, pen, false);
+        }
+    }
+
     fn paint(&self, grid: &mut Grid, profile: GlyphProfile) {
         let width = usize::from(self.width);
         for (i, line) in self.cells.iter().enumerate() {
@@ -290,6 +346,73 @@ fn glyph(profile: GlyphProfile, line: &LineCell, x: usize) -> &'static str {
 
 const fn pick(heavy: bool, light: &'static str, heavy_glyph: &'static str) -> &'static str {
     if heavy { heavy_glyph } else { light }
+}
+
+/// Every cell of a path given by its corners, in order. A step that is not
+/// along a row or a column goes across, then down or up.
+fn path_cells(path: &[Point]) -> Vec<Point> {
+    let mut cells: Vec<Point> = Vec::new();
+    for &corner in path {
+        let Some(&last) = cells.last() else {
+            cells.push(corner);
+            continue;
+        };
+        let mut at = last;
+        while at.x != corner.x {
+            at.x = if corner.x > at.x { at.x + 1 } else { at.x - 1 };
+            cells.push(at);
+        }
+        while at.y != corner.y {
+            at.y = if corner.y > at.y { at.y + 1 } else { at.y - 1 };
+            cells.push(at);
+        }
+    }
+    cells
+}
+
+/// Each arrowhead of an edge: the cell it takes, and two cells whose order
+/// gives the way it points. At an attached end it takes the cell before the
+/// end and points at the end; a loose end carries it.
+fn arrowheads(edge: &Edge) -> Vec<(Point, Point, Point)> {
+    let cells = path_cells(&edge.path);
+    let n = cells.len();
+    let mut out = Vec::new();
+    if n < 2 {
+        return out;
+    }
+    if edge.start == Marker::Arrow {
+        let at = if edge.source.is_some() {
+            cells[1]
+        } else {
+            cells[0]
+        };
+        out.push((at, cells[1], cells[0]));
+    }
+    if edge.end == Marker::Arrow {
+        let at = if edge.target.is_some() {
+            cells[n - 2]
+        } else {
+            cells[n - 1]
+        };
+        out.push((at, cells[n - 2], cells[n - 1]));
+    }
+    out
+}
+
+/// The arrowhead glyph pointing the way from `from` to its neighbour `to`.
+fn arrowhead(profile: GlyphProfile, from: Point, to: Point) -> &'static str {
+    let unicode = profile == GlyphProfile::Unicode;
+    if to.x > from.x {
+        if unicode { "▶" } else { ">" }
+    } else if to.x < from.x {
+        if unicode { "◀" } else { "<" }
+    } else if to.y < from.y {
+        if unicode { "▲" } else { "^" }
+    } else if unicode {
+        "▼"
+    } else {
+        "v"
+    }
 }
 
 /// The marker that ends cut text.

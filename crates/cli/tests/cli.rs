@@ -172,3 +172,13 @@ fn max_width_narrows_the_drawing() {
     assert!(widest(&[file]) > 60);
     assert!(widest(&["--max-width", "60", file]) <= 60);
 }
+
+#[test]
+fn prints_edges_with_arrowheads() {
+    let path = corpus("edges.drawio");
+    let out = run(&["--glyphs", "ascii", path.to_str().unwrap()]);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    let stdout = text(&out.stdout);
+    assert!(stdout.contains("+----->|   B    |"), "{stdout}");
+    assert!(stdout.contains("calls"), "{stdout}");
+}

@@ -6,6 +6,10 @@
 //! they give, the shortfall is spread over them, narrowest boxes first. The
 //! position of a boundary depends only on the boundary, so order, alignment
 //! and containment survive.
+//!
+//! Points, such as edge waypoints, map in proportion within their band. A
+//! point in empty space on this axis, outside every box, is also a boundary,
+//! so it gets a band of its own between the boxes around it.
 
 use std::cmp::Ordering;
 
@@ -29,19 +33,34 @@ pub(crate) enum Scale {
     OneCellPerBand,
 }
 
-/// Where each extent landed: a half-open range of cells per extent, and the
-/// cells the axis takes.
+/// Where each extent landed: a half-open range of cells per extent, the
+/// cell of each point, and the cells the axis takes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Fitted {
     pub(crate) ranges: Vec<(u64, u64)>,
+    pub(crate) points: Vec<u64>,
     pub(crate) total: u64,
 }
 
-/// Fits `extents` on one axis. Boundaries closer than `snap` pixels to the
-/// first boundary of their stop merge into it, except that a box's high
-/// boundary never merges into the stop of its own low boundary, so every box
-/// with a positive size spans at least one band.
-pub(crate) fn fit(extents: &[Extent], snap: f64, scale: Scale) -> Fitted {
+/// Fits `extents` and `points` on one axis. Boundaries closer than `snap`
+/// pixels to the first boundary of their stop merge into it, except that a
+/// box's high boundary never merges into the stop of its own low boundary,
+/// so every box with a positive size spans at least one band.
+pub(crate) fn fit(extents: &[Extent], points: &[f64], snap: f64, scale: Scale) -> Fitted {
+    // Points in empty space become boundaries of zero width, after the
+    // extents.
+    let covered = coverage(extents);
+    let lone: Vec<Extent> = points
+        .iter()
+        .filter(|&&v| !inside(&covered, v))
+        .map(|&v| Extent {
+            lo: v,
+            hi: v,
+            need: 0,
+        })
+        .collect();
+    let all: Vec<Extent> = extents.iter().chain(&lone).copied().collect();
+    let extents = &all[..];
     // (value, is_high, extent), with low boundaries before high ones at the
     // same value.
     let mut bounds: Vec<(f64, bool, usize)> = Vec::with_capacity(extents.len() * 2);
@@ -131,12 +150,72 @@ pub(crate) fn fit(extents: &[Extent], snap: f64, scale: Scale) -> Fitted {
     for k in 0..stops.len() {
         position.push(widths.sum(0, k));
     }
-    let ranges = (0..extents.len())
+    let boxes = extents.len() - lone.len();
+    let ranges = (0..boxes)
         .map(|e| (position[low_stop[e]], position[high_stop[e]]))
+        .collect();
+    let points = points
+        .iter()
+        .map(|&v| map_point(&stops, &position, v))
         .collect();
     Fitted {
         ranges,
+        points,
         total: position.last().copied().unwrap_or(0),
+    }
+}
+
+/// The parts of the axis inside some extent, as sorted disjoint open
+/// intervals.
+fn coverage(extents: &[Extent]) -> Vec<(f64, f64)> {
+    let mut spans: Vec<(f64, f64)> = extents
+        .iter()
+        .filter(|e| e.hi > e.lo)
+        .map(|e| (e.lo, e.hi))
+        .collect();
+    spans.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    let mut merged: Vec<(f64, f64)> = Vec::with_capacity(spans.len());
+    for (lo, hi) in spans {
+        match merged.last_mut() {
+            Some(last) if lo < last.1 => last.1 = last.1.max(hi),
+            _ => merged.push((lo, hi)),
+        }
+    }
+    merged
+}
+
+/// Whether `v` is strictly inside one of the `covered` intervals.
+fn inside(covered: &[(f64, f64)], v: f64) -> bool {
+    let i = covered.partition_point(|&(lo, _)| lo < v);
+    i > 0 && v < covered[i - 1].1
+}
+
+/// The cell holding `v`: in proportion within its band, or the first cell
+/// past the band's start when `v` is a stop.
+fn map_point(stops: &[f64], position: &[u64], v: f64) -> u64 {
+    let k = stops.partition_point(|&s| s <= v);
+    if k == 0 {
+        return position.first().copied().unwrap_or(0);
+    }
+    if k == stops.len() {
+        return position[k - 1];
+    }
+    let (s0, s1) = (stops[k - 1], stops[k]);
+    let (p0, p1) = (position[k - 1], position[k]);
+    let fraction = if s1 > s0 { (v - s0) / (s1 - s0) } else { 0.0 };
+    // Within the band: at most its last cell.
+    (p0 + cells_floor(fraction * (p1 - p0) as f64)).min(p1.saturating_sub(1).max(p0))
+}
+
+/// Rounds a non-negative number of cells down, saturating.
+fn cells_floor(value: f64) -> u64 {
+    if value.is_finite() && value > 0.0 {
+        // Saturating float-to-int conversion is the intent.
+        #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let floored = value.floor() as u64;
+        floored
+    } else {
+        0
     }
 }
 
@@ -231,6 +310,10 @@ mod tests {
 
     const EIGHT: Scale = Scale::PxPerCell(8.0);
 
+    fn boxes(extents: &[Extent], snap: f64, scale: Scale) -> Fitted {
+        fit(extents, &[], snap, scale)
+    }
+
     #[test]
     fn fenwick_adds_and_sums_ranges() {
         let mut tree = Fenwick::new(6);
@@ -244,7 +327,7 @@ mod tests {
 
     #[test]
     fn boxes_scale_without_needs() {
-        let fitted = fit(
+        let fitted = boxes(
             &[extent(40.0, 160.0, 0), extent(200.0, 320.0, 0)],
             5.0,
             EIGHT,
@@ -255,13 +338,13 @@ mod tests {
 
     #[test]
     fn close_boundaries_snap_together() {
-        let fitted = fit(&[extent(0.0, 80.0, 0), extent(3.0, 82.0, 0)], 5.0, EIGHT);
+        let fitted = boxes(&[extent(0.0, 80.0, 0), extent(3.0, 82.0, 0)], 5.0, EIGHT);
         assert_eq!(fitted.ranges, [(0, 10), (0, 10)]);
     }
 
     #[test]
     fn a_narrow_box_keeps_one_band() {
-        let fitted = fit(&[extent(0.0, 2.0, 0), extent(0.0, 80.0, 0)], 5.0, EIGHT);
+        let fitted = boxes(&[extent(0.0, 2.0, 0), extent(0.0, 80.0, 0)], 5.0, EIGHT);
         assert_eq!(fitted.ranges[0], (0, 1));
         assert_eq!(fitted.ranges[1].0, 0);
         assert!(fitted.ranges[1].1 >= 10);
@@ -270,7 +353,7 @@ mod tests {
     #[test]
     fn only_the_bands_under_a_need_grow() {
         // Three boxes in a row; the middle one needs 18 cells, not 10.
-        let fitted = fit(
+        let fitted = boxes(
             &[
                 extent(0.0, 80.0, 0),
                 extent(120.0, 200.0, 18),
@@ -284,7 +367,7 @@ mod tests {
 
     #[test]
     fn a_container_grows_only_for_what_its_children_lack() {
-        let fitted = fit(
+        let fitted = boxes(
             &[
                 extent(0.0, 200.0, 30),  // container: 25 cells, needs 30
                 extent(40.0, 120.0, 20), // child: 10 cells, needs 20
@@ -298,7 +381,7 @@ mod tests {
 
     #[test]
     fn a_shortfall_spreads_evenly_from_the_left() {
-        let fitted = fit(
+        let fitted = boxes(
             &[
                 extent(0.0, 8.0, 0),
                 extent(8.0, 16.0, 0),
@@ -312,7 +395,7 @@ mod tests {
 
     #[test]
     fn one_cell_per_band() {
-        let fitted = fit(
+        let fitted = boxes(
             &[extent(0.0, 1000.0, 0), extent(400.0, 600.0, 4)],
             5.0,
             Scale::OneCellPerBand,
@@ -326,15 +409,50 @@ mod tests {
         let extents: Vec<Extent> = (0..10)
             .map(|i| extent(f64::from(i) * 12.0, f64::from(i + 1) * 12.0, 0))
             .collect();
-        assert_eq!(fit(&extents, 5.0, EIGHT).total, 15);
+        assert_eq!(boxes(&extents, 5.0, EIGHT).total, 15);
+    }
+
+    #[test]
+    fn points_between_boxes_get_their_own_band() {
+        // A waypoint halfway between two boxes, and one in the middle of the
+        // second box.
+        let fitted = fit(
+            &[extent(0.0, 80.0, 0), extent(160.0, 240.0, 3)],
+            &[120.0, 200.0, 160.0],
+            5.0,
+            EIGHT,
+        );
+        assert_eq!(fitted.ranges, [(0, 10), (20, 30)]);
+        // Its own stop, between the boxes; in proportion inside the box; on
+        // the box's edge.
+        assert_eq!(fitted.points, [15, 25, 20]);
+        // A point outside every box widens the axis to reach it.
+        let fitted = fit(&[extent(0.0, 80.0, 0)], &[-16.0, 160.0], 5.0, EIGHT);
+        assert_eq!(fitted.ranges, [(2, 12)]);
+        assert_eq!(fitted.points, [0, 22]);
+        assert_eq!(fitted.total, 22);
+    }
+
+    #[test]
+    fn a_point_inside_a_grown_box_keeps_its_place() {
+        // Three rows for a 40 px box; its middle stays its middle row.
+        let fitted = fit(
+            &[extent(160.0, 200.0, 3)],
+            &[180.0],
+            5.0,
+            Scale::PxPerCell(16.0),
+        );
+        assert_eq!(fitted.ranges, [(0, 3)]);
+        assert_eq!(fitted.points, [1]);
     }
 
     #[test]
     fn nothing_to_fit() {
         assert_eq!(
-            fit(&[], 5.0, EIGHT),
+            fit(&[], &[], 5.0, EIGHT),
             Fitted {
                 ranges: Vec::new(),
+                points: Vec::new(),
                 total: 0
             }
         );

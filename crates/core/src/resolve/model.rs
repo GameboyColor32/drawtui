@@ -133,7 +133,7 @@ pub(crate) struct Edge {
 pub(crate) enum End {
     /// On a vertex, optionally at a fixed connection point.
     Vertex { id: String, port: Option<Port> },
-    /// On another edge; layout decides where (phase 4).
+    /// On another edge; layout joins it to that edge's route.
     Edge { id: String },
     /// A loose end at an absolute point.
     Point(PxPoint),

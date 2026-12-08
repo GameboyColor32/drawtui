@@ -168,25 +168,36 @@ pub enum NodeKind {
 }
 
 /// A connection, routed as an orthogonal polyline.
+///
+/// An end attached to a node lies on that node's border, and one attached
+/// to another edge lies on that edge's path; there the line meets the border
+/// or path in a junction glyph, or stops one cell short for an arrowhead,
+/// which takes the cell before the end. A loose end carries its arrowhead
+/// itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Edge {
     /// The draw.io `mxCell` id.
     pub id: String,
-    /// The id of the node the edge starts at; `None` for a loose end.
+    /// The id of the node, or edge, the edge starts at; `None` for a loose
+    /// end.
     pub source: Option<String>,
-    /// The id of the node the edge ends at; `None` for a loose end.
+    /// The id of the node, or edge, the edge ends at; `None` for a loose end.
     pub target: Option<String>,
-    /// The route from start to end, one point per corner, in cells.
+    /// The route from start to end, in cells: the first point, each corner,
+    /// then the last point. Consecutive points share a row or a column.
     pub path: Vec<Point>,
-    /// How the line is drawn.
-    pub stroke: Stroke,
+    /// How the line is drawn; `None` for an edge whose line is hidden
+    /// (`strokeColor=none`) but whose labels show.
+    pub stroke: Option<Stroke>,
     /// The marker at the start of the path.
     pub start: Marker,
     /// The marker at the end of the path.
     pub end: Marker,
-    /// The edge label, placed along the route.
-    pub label: Option<Label>,
+    /// The edge's own label, then its label children, placed along the
+    /// route. A label with no free room near its place is left out with a
+    /// diagnostic.
+    pub labels: Vec<Label>,
 }
 
 /// The marker at one end of an edge.
@@ -335,11 +346,11 @@ mod tests {
             id: "8".into(),
             source: Some("7".into()),
             target: None,
-            path: vec![Point::new(4, 1), Point::new(9, 1)],
-            stroke: Stroke::default(),
+            path: vec![Point::new(3, 1), Point::new(9, 1)],
+            stroke: Some(Stroke::default()),
             start: Marker::None,
             end: Marker::Arrow,
-            label: None,
+            labels: Vec::new(),
         };
         assert_eq!(Item::Node(node).id(), "7");
         assert_eq!(Item::Edge(edge).id(), "8");
