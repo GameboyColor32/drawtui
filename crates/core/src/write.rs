@@ -20,6 +20,49 @@ pub enum ColorDepth {
     TrueColor,
 }
 
+impl ColorDepth {
+    /// `color` as a terminal of this depth shows it: unchanged in
+    /// [`TrueColor`](Self::TrueColor), the nearest palette colour in
+    /// [`Ansi256`](Self::Ansi256) and [`Ansi16`](Self::Ansi16), and
+    /// [`AnsiColor::Default`] in [`None`](Self::None).
+    ///
+    /// [`write_ansi`] reduces every colour this way, so another writer, such
+    /// as a widget, that uses it shows the same colours. An
+    /// [`Adaptive`](Color::Adaptive) colour gives its dark version, the
+    /// default theme's; a Grid from [`raster`](crate::raster) never holds one.
+    #[must_use]
+    pub fn reduce(self, color: Color) -> AnsiColor {
+        let (r, g, b) = match color {
+            Color::Rgb(r, g, b) => (r, g, b),
+            Color::Adaptive { dark, .. } => dark,
+            _ => return AnsiColor::Default,
+        };
+        match self {
+            Self::None => AnsiColor::Default,
+            Self::Ansi16 => AnsiColor::Standard(to_16(r, g, b)),
+            Self::Ansi256 => AnsiColor::Indexed(to_256(r, g, b)),
+            Self::TrueColor => AnsiColor::Rgb(r, g, b),
+        }
+    }
+}
+
+/// A colour as a terminal shows it, from [`ColorDepth::reduce`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum AnsiColor {
+    /// The terminal's own foreground or background.
+    Default,
+    /// One of the 16 standard colours: black, red, green, yellow, blue,
+    /// magenta, cyan and white from 0 to 7, then their bright versions from
+    /// 8 to 15.
+    Standard(u8),
+    /// A colour of the 256-colour palette, from 16 to 255. The first 16 are
+    /// never picked, because terminals change them.
+    Indexed(u8),
+    /// A 24-bit colour.
+    Rgb(u8, u8, u8),
+}
+
 /// The grid as plain text: one line per row, with no escape sequences and
 /// no trailing spaces.
 #[must_use]
@@ -138,35 +181,16 @@ impl Style {
 
 /// Appends `;` and the SGR parameters for `color`, if it is not the default.
 fn color_code(out: &mut String, color: Color, depth: ColorDepth, background: bool) {
-    let (r, g, b) = match color {
-        Color::Rgb(r, g, b) => (r, g, b),
-        // A Grid from raster never holds Adaptive; one built by hand shows its
-        // dark colour, the default theme's.
-        Color::Adaptive { dark, .. } => dark,
-        _ => return,
-    };
+    // 30 to 37 set a standard foreground, 38 an extended one; backgrounds
+    // are the same plus 10, and bright standard colours plus 60.
+    let base: u8 = if background { 40 } else { 30 };
     // Writing to a String cannot fail.
-    let _ = match depth {
-        ColorDepth::None => Ok(()),
-        ColorDepth::TrueColor => {
-            write!(out, ";{};2;{r};{g};{b}", if background { 48 } else { 38 })
-        }
-        ColorDepth::Ansi256 => write!(
-            out,
-            ";{};5;{}",
-            if background { 48 } else { 38 },
-            to_256(r, g, b)
-        ),
-        ColorDepth::Ansi16 => {
-            let n = to_16(r, g, b);
-            let code = match (n < 8, background) {
-                (true, false) => 30 + n,
-                (false, false) => 90 + n - 8,
-                (true, true) => 40 + n,
-                (false, true) => 100 + n - 8,
-            };
-            write!(out, ";{code}")
-        }
+    let _ = match depth.reduce(color) {
+        AnsiColor::Rgb(r, g, b) => write!(out, ";{};2;{r};{g};{b}", base + 8),
+        AnsiColor::Indexed(n) => write!(out, ";{};5;{n}", base + 8),
+        AnsiColor::Standard(n) if n < 8 => write!(out, ";{}", base + n),
+        AnsiColor::Standard(n) => write!(out, ";{}", base + 60 + (n - 8)),
+        AnsiColor::Default => Ok(()),
     };
 }
 
@@ -311,6 +335,30 @@ mod tests {
             "a\x1b[0;48;2;0;0;255m \x1b[0m\n"
         );
         assert_eq!(write_ansi(&g, ColorDepth::Ansi16), "a\x1b[0;44m \x1b[0m\n");
+    }
+
+    #[test]
+    fn reduce_follows_the_depth() {
+        let red = Color::Rgb(250, 10, 10);
+        assert_eq!(
+            ColorDepth::TrueColor.reduce(red),
+            AnsiColor::Rgb(250, 10, 10)
+        );
+        assert_eq!(ColorDepth::Ansi256.reduce(red), AnsiColor::Indexed(196));
+        assert_eq!(ColorDepth::Ansi16.reduce(red), AnsiColor::Standard(9));
+        assert_eq!(ColorDepth::None.reduce(red), AnsiColor::Default);
+        assert_eq!(
+            ColorDepth::TrueColor.reduce(Color::Default),
+            AnsiColor::Default
+        );
+        let adaptive = Color::Adaptive {
+            light: (1, 2, 3),
+            dark: (4, 5, 6),
+        };
+        assert_eq!(
+            ColorDepth::TrueColor.reduce(adaptive),
+            AnsiColor::Rgb(4, 5, 6)
+        );
     }
 
     #[test]
