@@ -1,0 +1,20 @@
+---
+source: crates/core/tests/corpus.rs
+expression: "render_text(input, GlyphProfile::Latin1Box)"
+input_file: corpus/multi-page.drawio
+---
+pages: 3
+
+== Overview (15x4)
+┌─────────────┐
+│ Inline page │
+│             │
+└─────────────┘
+
+== Détails (15x4)
+┌─────────────┐
+│ Compressed  │
+│    page     │
+└─────────────┘
+
+== Empty (0x0)

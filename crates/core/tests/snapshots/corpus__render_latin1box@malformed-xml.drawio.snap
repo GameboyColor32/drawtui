@@ -1,0 +1,6 @@
+---
+source: crates/core/tests/corpus.rs
+expression: "render_text(input, GlyphProfile::Latin1Box)"
+input_file: corpus/malformed-xml.drawio
+---
+error: invalid XML: the root node was opened but never closed

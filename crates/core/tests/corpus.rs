@@ -1,14 +1,18 @@
-//! Snapshot harness over `corpus/`. Each file gets three snapshots: `dump`,
+//! Snapshot harness over `corpus/`. Each file gets five snapshots: `dump`,
 //! the cells as parsed; `model`, the diagram as resolved, with the
-//! diagnostics of parse and resolve; and `render`, what `convert` and
-//! `raster` make of it.
+//! diagnostics of parse and resolve; and `render_unicode`, `render_ascii`
+//! and `render_latin1box`, the text writer's output in each glyph profile.
+//! The colours file also gets ANSI snapshots.
 //!
 //! Review changes with `cargo insta review`, or accept every change with
 //! `INSTA_UPDATE=always cargo test`.
 
 use std::fmt::Write as _;
 
-use drawtui_core::{Grid, Options, RasterOptions, convert, raster};
+use drawtui_core::{
+    ColorDepth, GlyphProfile, Options, RasterOptions, Theme, convert, raster, write_ansi,
+    write_text,
+};
 
 /// Calls `check` on every corpus file, with snapshots named after the file.
 fn each_corpus_file(check: impl Fn(&[u8])) {
@@ -50,38 +54,64 @@ fn model() {
 }
 
 #[test]
-fn render() {
-    each_corpus_file(|input| insta::assert_snapshot!(render_text(input)));
+fn render_unicode() {
+    each_corpus_file(|input| insta::assert_snapshot!(render_text(input, GlyphProfile::Unicode)));
 }
 
-fn render_text(input: &[u8]) -> String {
+#[test]
+fn render_ascii() {
+    each_corpus_file(|input| insta::assert_snapshot!(render_text(input, GlyphProfile::Ascii)));
+}
+
+#[test]
+fn render_latin1box() {
+    each_corpus_file(|input| insta::assert_snapshot!(render_text(input, GlyphProfile::Latin1Box)));
+}
+
+/// Every page through the text writer, then the page's diagnostics, which
+/// the Unicode snapshot alone lists since no profile changes them.
+fn render_text(input: &[u8], glyphs: GlyphProfile) -> String {
     let pages = match convert(input, &Options::default()) {
         Ok(pages) => pages,
         Err(err) => return format!("error: {err}\n"),
     };
     let mut out = format!("pages: {}\n", pages.len());
     for page in &pages {
-        let grid = raster(&page.scene, &RasterOptions::default());
+        let grid = raster(&page.scene, &RasterOptions::default().with_glyphs(glyphs));
         writeln!(out, "\n== {} ({}x{})", page.name, grid.width, grid.height).unwrap();
-        out.push_str(&grid_text(&grid));
-        for diagnostic in &page.scene.diagnostics {
-            writeln!(out, "{diagnostic}").unwrap();
+        out.push_str(&write_text(&grid));
+        if glyphs == GlyphProfile::Unicode {
+            for diagnostic in &page.scene.diagnostics {
+                writeln!(out, "{diagnostic}").unwrap();
+            }
         }
     }
     out
 }
 
-/// The grid as plain text, one line per row, trailing spaces trimmed. Stands
-/// in for the text writer until phase 3 adds it.
-fn grid_text(grid: &Grid) -> String {
-    let mut out = String::new();
-    if grid.width == 0 {
-        return out;
+/// The colours file through the ANSI writer, per theme and colour depth,
+/// with ESC shown as `\e`.
+#[test]
+fn ansi_colours() {
+    let input = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../corpus/colours.drawio"
+    ))
+    .expect("corpus file is readable");
+    let pages = convert(&input, &Options::default()).expect("decodes");
+    let variants = [
+        ("dark-truecolor", Theme::Dark, ColorDepth::TrueColor),
+        ("light-truecolor", Theme::Light, ColorDepth::TrueColor),
+        ("dark-256", Theme::Dark, ColorDepth::Ansi256),
+        ("dark-16", Theme::Dark, ColorDepth::Ansi16),
+    ];
+    for (name, theme, depth) in variants {
+        let mut out = String::new();
+        for page in &pages {
+            let grid = raster(&page.scene, &RasterOptions::default().with_theme(theme));
+            writeln!(out, "== {}", page.name).unwrap();
+            out.push_str(&write_ansi(&grid, depth).replace('\x1b', "\\e"));
+        }
+        insta::assert_snapshot!(format!("ansi_colours_{name}"), out);
     }
-    for row in grid.cells.chunks(usize::from(grid.width)) {
-        let line: String = row.iter().map(|cell| cell.symbol.as_str()).collect();
-        out.push_str(line.trim_end());
-        out.push('\n');
-    }
-    out
 }

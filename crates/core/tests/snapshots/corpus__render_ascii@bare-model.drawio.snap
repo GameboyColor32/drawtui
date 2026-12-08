@@ -1,0 +1,12 @@
+---
+source: crates/core/tests/corpus.rs
+expression: "render_text(input, GlyphProfile::Ascii)"
+input_file: corpus/bare-model.drawio
+---
+pages: 1
+
+== Page-1 (15x4)
++-------------+
+|    Bare     |
+|             |
++-------------+

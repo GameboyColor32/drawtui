@@ -1,0 +1,27 @@
+---
+source: crates/core/tests/corpus.rs
+expression: "render_text(input, GlyphProfile::Latin1Box)"
+input_file: corpus/connections.drawio
+---
+pages: 1
+
+== Page-1 (40x19)
+┌────────┐                    ┌────────┐
+│   A    │                    │   B    │
+└────────┘                    └────────┘
+
+
+
+
+
+
+
+                              ┌────────┐
+                              │   C    │
+                              └────────┘
+
+
+
+┌─────────────┐
+│   Folded    │
+└─────────────┘

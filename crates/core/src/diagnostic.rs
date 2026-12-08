@@ -112,6 +112,10 @@ pub enum DiagnosticCode {
     /// A cell sits where v1 cannot place it, such as inside an edge label;
     /// skipped.
     UnsupportedParent,
+    /// The page needs more columns than
+    /// [`LayoutOptions::max_width`](crate::LayoutOptions::max_width) allows,
+    /// even with its labels cut; it is drawn wider.
+    WidthExceeded,
 }
 
 impl DiagnosticCode {
@@ -134,6 +138,7 @@ impl DiagnosticCode {
             Self::PropertyIgnored => "property-ignored",
             Self::MissingTerminal => "missing-terminal",
             Self::UnsupportedParent => "unsupported-parent",
+            Self::WidthExceeded => "width-exceeded",
         }
     }
 }

@@ -1,0 +1,36 @@
+---
+source: crates/core/tests/corpus.rs
+expression: "render_text(input, GlyphProfile::Latin1Box)"
+input_file: corpus/colours.drawio
+---
+pages: 3
+
+== Auto (55x16)
+┌─────────────┐     ┌─────────────┐     ┌─────────────┐
+│    Blue     │     │  Own dark   │     │   Default   │
+│             │     │   colours   │     │   colours   │
+└─────────────┘     └─────────────┘     └─────────────┘
+
+
+┌─────────────┐                         ┌─────────────┐
+│  Named and  │       No colours        │   Invalid   │
+│    rgb()    │                         │             │
+└─────────────┘                         └─────────────┘
+
+
+
+┌─────────────┐
+│  red text   │
+└─────────────┘
+
+== Simple (35x4)
+┌─────────────┐     ┌─────────────┐
+│    Blue     │     │  Own dark   │
+│             │     │   colours   │
+└─────────────┘     └─────────────┘
+
+== None (35x4)
+┌─────────────┐     ┌─────────────┐
+│    Blue     │     │  Own dark   │
+│             │     │   colours   │
+└─────────────┘     └─────────────┘

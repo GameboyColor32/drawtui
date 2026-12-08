@@ -1,0 +1,29 @@
+---
+source: crates/core/tests/corpus.rs
+expression: "render_text(input, GlyphProfile::Unicode)"
+input_file: corpus/connections.drawio
+---
+pages: 1
+
+== Page-1 (40x19)
+┌────────┐                    ┌────────┐
+│   A    │                    │   B    │
+└────────┘                    └────────┘
+
+
+
+
+
+
+
+                              ┌────────┐
+                              │   C    │
+                              └────────┘
+
+
+
+┌─────────────┐
+│   Folded    │
+└─────────────┘
+warning[missing-terminal] cell to-ghost: target "ghost" is not on the page; drawn loose
+error[missing-terminal] cell to-ghost-no-point: target "ghost" is not on the page; skipped

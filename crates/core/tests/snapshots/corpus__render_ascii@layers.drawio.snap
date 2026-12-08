@@ -1,0 +1,15 @@
+---
+source: crates/core/tests/corpus.rs
+expression: "render_text(input, GlyphProfile::Ascii)"
+input_file: corpus/layers.drawio
+---
+pages: 1
+
+== Page-1 (18x8)
++-------------+
+| Base layer  |
+|             |
++-------------+
+
+
+On the notes layer

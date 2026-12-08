@@ -1,0 +1,35 @@
+---
+source: crates/core/tests/corpus.rs
+expression: "render_text(input, GlyphProfile::Unicode)"
+input_file: corpus/shapes.drawio
+---
+pages: 1
+
+== Page-1 (85x23)
+┌─────────────┐     ╭─────────────╮     ╭────────────────╮     ╭────────╮
+│  Rectangle  │     │   Rounded   │     │    Ellipse     │     │ Circle │
+│             │     │             │     │                │     │        │
+└─────────────┘     ╰─────────────╯     ╰────────────────╯     ╰────────╯
+
+
+  Text              ┌┄┄┄┄┄┄┐            ┌┄┄┄┄┄┄┄┄┄┐            ┌┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐
+                    ┆ Logo ┆            ┆ [image] ┆            ┆ Labelled icon      ┆
+                    ┆      ┆            ┆         ┆            ┆                    ┆
+                    └┄┄┄┄┄┄┘            └┄┄┄┄┄┄┄┄┄┘            └┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘
+
+
+
+┌─────────────┐     ┌─────────────┐     ┌────────────────┐     ┌────────┐
+│  Decision   │     │  Database   │     │     Cloud      │     │ Lambda │
+└─────────────┘     └─────────────┘     └────────────────┘     └────────┘
+
+
+
+┌─────────────┐     ┏┅┅┅┅┅┅┅┅┅┅┅┅┅┓
+│ No defaults │     ┇ Dashed and  ┇         No border
+│             │     ┇    heavy    ┇
+└─────────────┘     ┗┅┅┅┅┅┅┅┅┅┅┅┅┅┛
+warning[shape-fallback] cell rhombus: rhombus drawn as a rectangle
+warning[shape-fallback] cell cylinder: cylinder3 drawn as a rectangle
+warning[shape-fallback] cell cloud: cloud drawn as a rectangle
+warning[shape-fallback] cell lambda: mxgraph.aws4.resourceIcon drawn as a rectangle

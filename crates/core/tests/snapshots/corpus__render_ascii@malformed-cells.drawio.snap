@@ -1,0 +1,12 @@
+---
+source: crates/core/tests/corpus.rs
+expression: "render_text(input, GlyphProfile::Ascii)"
+input_file: corpus/malformed-cells.drawio
+---
+pages: 1
+
+== Page-1 (20x4)
++----+--------+----+
+|    Bad xKept|    |
+|    |        |    |
++----+--------+----+

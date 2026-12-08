@@ -1,0 +1,18 @@
+---
+source: crates/core/tests/corpus.rs
+expression: "render_text(input, GlyphProfile::Latin1Box)"
+input_file: corpus/malformed-page.drawio
+---
+pages: 4
+
+== Good (15x4)
+┌─────────────┐
+│ Still here  │
+│             │
+└─────────────┘
+
+== Bad base64 (0x0)
+
+== Bad deflate (0x0)
+
+== Not a model (0x0)
