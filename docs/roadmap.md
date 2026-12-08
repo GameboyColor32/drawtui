@@ -44,7 +44,7 @@ Each arrow is a dependency. The gate that closes each phase is listed under it b
 | 1. Decode and parse | 0 | `drawtui dump FILE` lists each page's cells | Done |
 | 2. Resolve | 1 | `drawtui dump --model` prints the resolved diagram | Done |
 | 3. Boxes on screen | 2 | `drawtui FILE` prints boxes, labels and colours | Done |
-| 4. Connections | 3 | Complete diagrams, with lines and arrows routed around boxes | Not started |
+| 4. Connections | 3 | Complete diagrams, with lines and arrows routed around boxes | Done |
 | 5. Widget and viewer | 3 | `drawtui-ratatui` and `drawtui view FILE`, with scrolling and hit-testing | Not started |
 | 6. JSON and PNG | 3 | `--format json` and `--format png` | Not started |
 | 7. Release 0.1.0 | 4, 5, 6 | 0.1.0 on crates.io; repository public | Not started |
@@ -111,12 +111,12 @@ Gate: snapshots of every corpus file in all three glyph profiles, and the proper
 
 Complete diagrams: lines and arrows routed around boxes and labels.
 
-- [ ] Ports: mapped connection points, or the side facing the other end
-- [ ] `Router` trait and the grid router: A\*, costs for bends, crossings and shared lanes, waypoints as fixed points, a work cap per edge (Q8)
-- [ ] Line canvas: per-cell directions and weight, resolved to junction glyphs; `┼` at crossings (Q9)
-- [ ] Arrowheads per glyph profile; dashed lines
-- [ ] Edge labels placed along their routes
-- [ ] Performance targets measured, then revised (Q16)
+- [x] Ports: mapped connection points, or the side facing the other end
+- [x] `Router` trait and the grid router: A\*, costs for bends, crossings and shared lanes, waypoints as fixed points, a work cap per edge (Q8)
+- [x] Line canvas: per-cell directions and weight, resolved to junction glyphs; `┼` at crossings (Q9)
+- [x] Arrowheads per glyph profile; dashed lines
+- [x] Edge labels placed along their routes
+- [x] Performance targets measured, then revised (Q16)
 
 Gate: no line crosses a box anywhere in the corpus, and the worst file stays under the router's work cap.
 
