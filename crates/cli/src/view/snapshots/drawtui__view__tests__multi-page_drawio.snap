@@ -1,0 +1,28 @@
+---
+source: crates/cli/src/view/tests.rs
+expression: "first.join(\"\\n\")"
+---
+┌─────────────┐                                                                 
+│ Inline page │                                                                 
+│             │                                                                 
+└─────────────┘                                                                 
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+ Overview (1/3)  Tab: next page   ?: keys   q: quit

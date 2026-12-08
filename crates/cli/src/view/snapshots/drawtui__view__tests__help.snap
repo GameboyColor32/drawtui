@@ -1,0 +1,28 @@
+---
+source: crates/cli/src/view/tests.rs
+expression: "screen.join(\"\\n\")"
+---
+┌─────────────┐                                                                 
+│    Hello    │                                                                 
+│             │                                                                 
+└─────────────┘                                                                 
+                                                                                
+               ┌ Keys ───────────────────────────────────────────┐              
+               │ arrows  h j k l        scroll                   │              
+               │ Shift+arrows  H J K L  scroll a screen          │              
+               │ PgUp PgDn  b Space     scroll a screen up, down │              
+               │ Home End  g G          top, bottom              │              
+               │ 0 $                    left edge, right edge    │              
+               │ Tab Shift+Tab  n p     next, previous page      │              
+               │ 1 to 9                 page 1 to 9              │              
+               │ wheel, Shift+wheel     scroll down, sideways    │              
+               │ drag                   move the drawing         │              
+               │ point                  name the element below   │              
+               │ ?                      close this help          │              
+               │ q  Esc                 quit                     │              
+               └─────────────────────────────────────────────────┘              
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+ Page-1  ?: keys   q: quit

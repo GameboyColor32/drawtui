@@ -182,3 +182,30 @@ fn prints_edges_with_arrowheads() {
     assert!(stdout.contains("+----->|   B    |"), "{stdout}");
     assert!(stdout.contains("calls"), "{stdout}");
 }
+
+#[test]
+fn view_needs_a_terminal() {
+    let path = corpus("rectangle.drawio");
+    let out = run(&["view", path.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(
+        text(&out.stderr).contains("view needs a terminal"),
+        "{}",
+        text(&out.stderr)
+    );
+    assert_eq!(text(&out.stdout), "");
+}
+
+#[test]
+fn view_checks_the_file_and_the_page_first() {
+    let out = run(&["view", "no-such-file.drawio"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(text(&out.stderr).contains("cannot read no-such-file.drawio"));
+
+    let path = corpus("colours.drawio");
+    let out = run(&["view", "--page", "4", path.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(text(&out.stderr).contains("has 3 pages; there is no page 4"));
+    let out = run(&["view", "--page", "all", path.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(2));
+}

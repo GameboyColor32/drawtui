@@ -1,0 +1,28 @@
+---
+source: crates/cli/src/view/tests.rs
+expression: "first.join(\"\\n\")"
+---
+┌─────────────┐     ┌─────────────┐     ┌─────────────┐                         
+│    Blue     │     │  Own dark   │     │   Default   │                         
+│             │     │   colours   │     │   colours   │                         
+└─────────────┘     └─────────────┘     └─────────────┘                         
+                                                                                
+                                                                                
+┌─────────────┐                         ┌─────────────┐                         
+│  Named and  │       No colours        │   Invalid   │                         
+│    rgb()    │                         │             │                         
+└─────────────┘                         └─────────────┘                         
+                                                                                
+                                                                                
+                                                                                
+┌─────────────┐                                                                 
+│  red text   │                                                                 
+└─────────────┘                                                                 
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+ Auto (1/3)  Tab: next page   ?: keys   q: quit
