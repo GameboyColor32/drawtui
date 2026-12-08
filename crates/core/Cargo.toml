@@ -4,7 +4,8 @@ description = "Converts draw.io diagrams into terminal drawings: decoding, layou
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+# MIT, plus draw.io's stylesheet in src/resolve/, which is Apache-2.0.
+license = "MIT AND Apache-2.0"
 repository.workspace = true
 
 [dependencies]

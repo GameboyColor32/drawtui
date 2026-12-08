@@ -147,6 +147,7 @@ Public, documented and installable.
 - [ ] README: what it does, the fidelity contract, the draw.io disclaimer, screenshots
 - [ ] docs.rs documentation and an example for every public type
 - [ ] A local run on private real-world diagrams, never committed, and fixes for what it finds (Q19)
+- [ ] Each crate's package carries `LICENSE-MIT`, and `drawtui-core`'s also `LICENSE-APACHE` for the bundled stylesheet (Q17)
 - [ ] Repository made public; crates published in dependency order (Q18)
 
 Gate: `cargo install drawtui` works on a clean machine.
@@ -158,6 +159,5 @@ The decisions deferred these on purpose; none of them blocks 0.1.0.
 - draw.io's own routing algorithms as a second router, picked with `--router` (Q8)
 - `.drawio.png` input (Q3)
 - Real outlines for ellipses, diamonds and cylinders (Q5)
-- draw.io's Automatic adaptive colour formula, if Q10 follows draw.io's setting
 - `Model` and `Document` opened to other developers (Q11)
 - An npm package, under a name other than `drawtui`, which npm already has (Q1, Q14)
