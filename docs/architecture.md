@@ -175,6 +175,8 @@ pub(crate) fn layout(model: &Model, opts: &LayoutOptions, limits: &Limits) -> (S
 // The writers, for the CLI and anyone printing a Grid.
 pub fn write_text(grid: &Grid) -> String;
 pub fn write_ansi(grid: &Grid, depth: ColorDepth) -> String; // None | Ansi16 | Ansi256 | TrueColor
+impl ColorDepth { pub fn reduce(self, color: Color) -> AnsiColor; } // the colour write_ansi shows
+pub enum AnsiColor { Default, Standard(u8), Indexed(u8), Rgb(u8, u8, u8) } // for other writers, such as the widget
 
 #[non_exhaustive]
 pub struct Options { pub limits: Limits, pub layout: LayoutOptions }
@@ -275,11 +277,38 @@ v1 has five ways out of the core, plus the CLI.
 | Text writer | Grid | Plain string with no escapes; also what snapshot tests compare | `drawtui-core` |
 | ANSI writer | Grid | String with SGR colour codes, reduced to truecolor, 256, 16 or no colours | `drawtui-core` |
 | JSON | Scene | The Scene through `serde_json`, for any language | `drawtui-core`, `serde` feature |
-| ratatui widget | Grid, Scene | `SceneView`, a `StatefulWidget` that scrolls the Grid on both axes; `item_at(x, y)` returns the Scene item under a cell | `drawtui-ratatui` |
+| ratatui widget | Grid, Scene | `SceneView`, a `StatefulWidget` that scrolls the Grid on both axes; `item_at(state, position)` returns the Scene item under a cell | `drawtui-ratatui` |
 | PNG | Grid | The grid drawn with a bundled monospace font; box, block and braille glyphs drawn as shapes so lines always join | `drawtui-png` |
-| CLI | all of the above | `drawtui FILE [--page N\|all] [--max-width N] [--fit compress\|scale] [--glyphs ascii\|unicode\|latin1box] [--theme dark\|light] [--color auto\|always\|never] [--format ansi\|text\|json\|png] [--diagnostics]` prints; `drawtui view FILE` opens a scrolling viewer (Q7) | `drawtui` binary |
+| CLI | all of the above | `drawtui FILE [--page N\|all] [--max-width N] [--fit compress\|scale] [--glyphs ascii\|unicode\|latin1box] [--theme dark\|light] [--color auto\|always\|never] [--format ansi\|text\|json\|png] [--diagnostics]` prints; `drawtui view FILE [--page N]` takes the same drawing options and opens a scrolling viewer (Q7) | `drawtui` binary |
 
 The CLI detects colour support from whether stdout is a terminal, `NO_COLOR` (no colour, styles kept), `COLORTERM` (`truecolor` or `24bit`) and `TERM` (`dumb` for none, `*256color*` for 256 colours, else 16); `--color` overrides the detection, and `--format text` drops escapes entirely. It exits with 0 on success, 1 when a file cannot be read or decoded, and 2 on a usage error such as a page that does not exist.
+
+### The widget
+
+`SceneView::new(&scene, &grid)` borrows a Scene and the Grid raster painted from it; the app converts and rasters once, and each frame copies only the visible window of the Grid. `with_color_depth` reduces colours with `ColorDepth::reduce`, the function `write_ansi` uses, so both show the same colours; `Color::Default` leaves the colour already in the buffer, so the host's colours show through, and `with_style` sets a base style over the whole area. A Grid smaller than the area sits in its top-left corner. Where the window cuts a wide glyph in half, at either edge, its visible half shows blank.
+
+`SceneViewState` holds the scroll offset, the Grid cell shown top left, and remembers the area and Grid size of the last render. `scroll_up`, `scroll_down`, `scroll_left` and `scroll_right` stop at the edges as of that render; `set_offset` keeps any value until the next render brings it within `max_offset`. `cell_at(position)` turns a terminal cell into a Grid cell, and `SceneView::item_at(&state, position)` returns the Scene item that painted it, through the Grid cell's owner, or `None` over empty page and outside the view (Q15).
+
+The widget needs only `ratatui-core`, with none of its features.
+
+### The viewer
+
+`drawtui view FILE` is a full-screen app on the widget, built with `ratatui` and `crossterm`. It loads and rasters every page once, then redraws on each event; a burst of events, such as mouse moves, is applied before the next frame.
+
+| Keys | Action |
+| --- | --- |
+| arrows, `h j k l` | Scroll a row, or two columns, since a cell is about twice as tall as wide |
+| Shift+arrows, `H J K L`; PgUp, PgDn, `b`, Space | Scroll a screen |
+| Home, End, `g G`; `0 $` | Top, bottom; left edge, right edge |
+| Tab, Shift+Tab, `n p`, `] [`; `1` to `9` | Next and previous page, wrapping around; page 1 to 9 |
+| Mouse wheel; with Shift, or a sideways wheel | Scroll 3 rows; 6 columns |
+| Drag with the left button | Move the drawing with the mouse |
+| `?` | The list of keys; any key closes it |
+| `q`, Esc, Ctrl+C | Quit |
+
+Each page keeps its own scroll position. The bottom line shows the page name, and its number when there are several; then the element under the mouse, through `item_at`: its label, its kind and id, and a node's link and custom properties, or an edge's two ends by their labels; then the visible columns and rows for each axis the drawing overflows. The page name always shows, and the position only if it fits beside it. The viewer's own text is ASCII, and the help's border follows the glyph profile, so every profile's fonts show it.
+
+`drawtui view -` reads the file from stdin, so keys come from `/dev/tty`; on macOS, crossterm's default event reader cannot watch `/dev/tty`, so the CLI turns on crossterm's `use-dev-tty` feature. With stdout not a terminal, `view` exits with 2 and suggests `drawtui FILE`. Diagnostics are counted, or listed with `--diagnostics`, on stderr once the viewer closes.
 
 ## Workspace and crates
 
@@ -289,7 +318,7 @@ One Cargo workspace of four crates, so heavy dependencies never reach the core (
 | --- | --- | --- | --- |
 | `drawtui-core` | library | `roxmltree`, `miniz_oxide`, `base64`, `percent-encoding`, `unicode-width`, `unicode-segmentation`; optional `serde`, `serde_json` | Yes, checked in CI |
 | `drawtui-ratatui` | library | core, `ratatui-core` | Yes, checked in CI |
-| `drawtui-png` | library | core, a font rasteriser (`ab_glyph` or `fontdue`), `png`, a bundled OFL font | Not required |
+| `drawtui-png` | library | core, a font rasteriser (`ab_glyph` or `fontdue`), `png`, a bundled monospace font under MIT or Apache-2.0 (Q17) | Not required |
 | `drawtui` | binary | core, png, `clap`; for `view`, the widget crate, `ratatui` and `crossterm` | No |
 
 ```
@@ -299,15 +328,16 @@ drawtui/
   crates/png/
   crates/cli/            the print and view commands
   tools/wasm-size/       unpublished cdylib that links core for the Wasm size report
+  tools/wasm-widget/     unpublished cdylib that links core and the widget, so CI proves the widget links
   corpus/                one small .drawio file per feature
   fuzz/                  cargo-fuzz targets
 ```
 
-CI runs fmt, clippy (native and wasm32), the tests on stable and the MSRV, a wasm32 build of core and ratatui, a 60-second fuzz run, and reports the core's gzipped Wasm size on each pull request. The size comes from `tools/wasm-size`, built with the `wasm-size` profile: a library built alone for wasm32 produces no `.wasm` file, and one that nothing calls is stripped to nothing, so the probe exports a function that runs `convert` and `raster`.
+CI runs fmt, clippy (native and wasm32), the tests on stable and the MSRV, a wasm32 build of core and ratatui, a 60-second fuzz run, and reports the gzipped Wasm sizes on each pull request. The sizes come from two probes built with the `wasm-size` profile: a library built alone for wasm32 produces no `.wasm` file, and one that nothing calls is stripped to nothing, so each probe exports a function. `tools/wasm-size` runs `convert` and `raster`; `tools/wasm-widget` also renders a scrolled `SceneView` and hit-tests every cell, which proves the widget links. At phase 5 the core is 168 KB gzipped, and the widget adds 3 KB.
 
 Wasm rules:
 
-- `ratatui-core` needs `critical-section` with its `std` feature to link on wasm32.
+- The widget needs no `critical-section`. An app that turns on `ratatui-core`'s `layout-cache` feature, which `ratatui` turns on by default, must add `critical-section` with its `std` feature to link on wasm32; without it, `rust-lld` reports `_critical_section_1_0_acquire` undefined.
 - No recursion that grows with the input: Wasm stacks overflow long before native ones, so parent walks and the router are iterative.
 - No `std::time`, threads or file system in core. Work caps count steps, not milliseconds.
 
@@ -413,7 +443,7 @@ All 20 questions are decided. The table records each decision, and the notes bel
 | Q14 | JavaScript package | Not in v1 | Decided |
 | Q15 | Widget interaction | Scrolling on both axes and hit-testing | Decided |
 | Q16 | Performance targets | 300 cells: under 100 ms native, under 500 ms in Chrome. Measured after phase 4 at 60 ms native for 150 boxes and 150 edges (`crates/core/tests/perf.rs`); Chrome not yet measured | Decided |
-| Q17 | Licence | MIT; `drawtui-core` also ships draw.io's stylesheet, which stays Apache-2.0 | Decided |
+| Q17 | Licence | MIT; `drawtui-core` also ships draw.io's stylesheet, which stays Apache-2.0. The font `drawtui-png` bundles must be under MIT or Apache-2.0 too, not OFL, so no third licence enters the packages | Decided |
 | Q18 | Repository and publishing | Private until 0.1.0, then public with the crates.io release | Decided |
 | Q19 | Test corpus | Own small files committed; private real-world diagrams checked locally, never committed | Decided |
 | Q20 | Embedding in apps | Each app plans its own integration; this project's code, docs and plans name no app | Decided |

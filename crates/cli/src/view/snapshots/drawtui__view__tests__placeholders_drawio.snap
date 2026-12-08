@@ -1,0 +1,28 @@
+---
+source: crates/cli/src/view/tests.rs
+expression: "first.join(\"\\n\")"
+---
+┌─────────────────────────────────┐                                             
+│                                 │                                             
+│    Billing (payments) by Bo     │                                             
+│      page 1 of 2: Services      │                                             
+│         svc is 280x120          │                                             
+│   %escaped% %missing% %date%    │                                             
+│                                 │                                             
+└─────────────────────────────────┘                                             
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+ Services (1/2)  Tab: next page   ?: keys   q: quit

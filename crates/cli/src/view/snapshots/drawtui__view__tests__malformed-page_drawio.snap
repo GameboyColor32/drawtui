@@ -1,0 +1,28 @@
+---
+source: crates/cli/src/view/tests.rs
+expression: "first.join(\"\\n\")"
+---
+┌─────────────┐                                                                 
+│ Still here  │                                                                 
+│             │                                                                 
+└─────────────┘                                                                 
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+ Good (1/4)  Tab: next page   ?: keys   q: quit

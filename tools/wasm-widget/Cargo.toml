@@ -1,0 +1,21 @@
+[package]
+name = "drawtui-wasm-widget"
+description = "Links drawtui-ratatui as a browser app would, so CI proves the widget links for wasm32 and reports its size. Never published."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+drawtui-core.workspace = true
+drawtui-ratatui.workspace = true
+ratatui-core = "0.1.2"
+
+# Exporting a function from a cdylib needs `#[unsafe(no_mangle)]`, which the
+# workspace's `unsafe_code = "forbid"` rejects, so only missing docs carry over.
+[lints.rust]
+missing_docs = "warn"

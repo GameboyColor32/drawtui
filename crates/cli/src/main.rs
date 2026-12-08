@@ -1,4 +1,5 @@
-//! The `drawtui` command: prints a draw.io diagram in the terminal.
+//! The `drawtui` command: prints a draw.io diagram in the terminal, or opens
+//! it in a scrolling viewer.
 
 use std::ffi::OsString;
 use std::fs::File;
@@ -6,11 +7,13 @@ use std::io::{self, IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 use drawtui_core::{
     ColorDepth, Diagnostic, Fit, GlyphProfile, LayoutOptions, Limits, Options, PageScene,
     RasterOptions, Severity, Theme, convert, raster, write_ansi, write_text,
 };
+
+mod view;
 
 /// Render draw.io diagrams in the terminal. Not made or endorsed by draw.io Ltd.
 ///
@@ -31,6 +34,19 @@ struct Cli {
     /// The page to print, from 1, or `all` for every page under a title line.
     #[arg(long, value_name = "N|all", default_value = "1", value_parser = parse_page)]
     page: PageChoice,
+    #[command(flatten)]
+    render: RenderArgs,
+    /// The output format.
+    #[arg(long, value_enum, default_value_t = FormatChoice::Ansi)]
+    format: FormatChoice,
+    /// List every diagnostic on stderr, not just their count.
+    #[arg(long)]
+    diagnostics: bool,
+}
+
+/// How a diagram is drawn, for printing and for the viewer.
+#[derive(Args)]
+struct RenderArgs {
     /// Fit within this many columns: empty space shrinks first, then labels
     /// narrow, then labels are cut.
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u16).range(1..))]
@@ -48,12 +64,29 @@ struct Cli {
     /// is set, and detects the colour depth from COLORTERM and TERM.
     #[arg(long, value_enum, default_value_t = ColorChoice::Auto)]
     color: ColorChoice,
-    /// The output format.
-    #[arg(long, value_enum, default_value_t = FormatChoice::Ansi)]
-    format: FormatChoice,
-    /// List every diagnostic on stderr, not just their count.
-    #[arg(long)]
-    diagnostics: bool,
+}
+
+impl RenderArgs {
+    fn options(&self) -> Options {
+        let mut layout = LayoutOptions::default().with_max_width(self.max_width);
+        if let FitChoice::Scale = self.fit {
+            layout = layout.with_fit(Fit::Scale { px_per_col: 8.0 });
+        }
+        Options::default().with_layout(layout)
+    }
+
+    fn raster_options(&self) -> RasterOptions {
+        RasterOptions::default()
+            .with_glyphs(match self.glyphs {
+                GlyphChoice::Ascii => GlyphProfile::Ascii,
+                GlyphChoice::Unicode => GlyphProfile::Unicode,
+                GlyphChoice::Latin1box => GlyphProfile::Latin1Box,
+            })
+            .with_theme(match self.theme {
+                ThemeChoice::Dark => Theme::Dark,
+                ThemeChoice::Light => Theme::Light,
+            })
+    }
 }
 
 #[derive(Subcommand)]
@@ -66,6 +99,25 @@ enum Command {
         model: bool,
         /// A .drawio or .drawio.svg file, or - for stdin.
         file: PathBuf,
+    },
+    /// Open a diagram in a full-screen viewer that scrolls on both axes.
+    ///
+    /// Arrows, PgUp and PgDn, the mouse wheel or a drag scroll; Tab and
+    /// Shift+Tab switch pages; the bottom line names the element under the
+    /// mouse; ? lists every key; q quits.
+    View {
+        /// The diagram to view: a .drawio or .drawio.svg file, or - for
+        /// stdin.
+        file: PathBuf,
+        /// The page to open first, from 1.
+        #[arg(long, value_name = "N", default_value = "1", value_parser = parse_page_number)]
+        page: usize,
+        #[command(flatten)]
+        render: RenderArgs,
+        /// List every diagnostic on stderr when the viewer closes, not just
+        /// their count.
+        #[arg(long)]
+        diagnostics: bool,
     },
 }
 
@@ -80,9 +132,15 @@ fn parse_page(value: &str) -> Result<PageChoice, String> {
     if value == "all" {
         return Ok(PageChoice::All);
     }
+    parse_page_number(value)
+        .map(PageChoice::One)
+        .map_err(|_| "expected a page number from 1, or `all`".to_owned())
+}
+
+fn parse_page_number(value: &str) -> Result<usize, String> {
     match value.parse::<usize>() {
-        Ok(n) if n >= 1 => Ok(PageChoice::One(n)),
-        _ => Err("expected a page number from 1, or `all`".to_owned()),
+        Ok(n) if n >= 1 => Ok(n),
+        _ => Err("expected a page number from 1".to_owned()),
     }
 }
 
@@ -128,6 +186,15 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     match (&cli.command, &cli.file) {
         (Some(Command::Dump { model, file }), _) => dump(file, *model),
+        (
+            Some(Command::View {
+                file,
+                page,
+                render,
+                diagnostics,
+            }),
+            _,
+        ) => view(file, *page, render, *diagnostics),
         (None, Some(file)) => print(&cli, file),
         // arg_required_else_help prints the help before this is reached.
         (None, None) => ExitCode::from(2),
@@ -135,42 +202,20 @@ fn main() -> ExitCode {
 }
 
 fn print(cli: &Cli, path: &Path) -> ExitCode {
-    let mut layout = LayoutOptions::default().with_max_width(cli.max_width);
-    if let FitChoice::Scale = cli.fit {
-        layout = layout.with_fit(Fit::Scale { px_per_col: 8.0 });
-    }
-    let opts = Options::default().with_layout(layout);
-    let Some(pages) = load(path, &opts) else {
+    let Some(pages) = load(path, &cli.render.options()) else {
         return ExitCode::FAILURE;
     };
     let chosen: &[PageScene] = match cli.page {
         PageChoice::All => &pages,
-        PageChoice::One(n) => match pages.get(n - 1) {
+        PageChoice::One(n) => match pick_page(path, &pages, n) {
             Some(page) => std::slice::from_ref(page),
-            None => {
-                eprintln!(
-                    "drawtui: {} has {} page{}; there is no page {n}",
-                    path.display(),
-                    pages.len(),
-                    if pages.len() == 1 { "" } else { "s" }
-                );
-                return ExitCode::from(2);
-            }
+            None => return ExitCode::from(2),
         },
     };
-    let raster_opts = RasterOptions::default()
-        .with_glyphs(match cli.glyphs {
-            GlyphChoice::Ascii => GlyphProfile::Ascii,
-            GlyphChoice::Unicode => GlyphProfile::Unicode,
-            GlyphChoice::Latin1box => GlyphProfile::Latin1Box,
-        })
-        .with_theme(match cli.theme {
-            ThemeChoice::Dark => Theme::Dark,
-            ThemeChoice::Light => Theme::Light,
-        });
+    let raster_opts = cli.render.raster_options();
     let depth = match cli.format {
         FormatChoice::Text => None,
-        FormatChoice::Ansi => color_depth(cli.color, io::stdout().is_terminal(), &|name| {
+        FormatChoice::Ansi => color_depth(cli.render.color, io::stdout().is_terminal(), &|name| {
             std::env::var_os(name)
         }),
     };
@@ -191,6 +236,48 @@ fn print(cli: &Cli, path: &Path) -> ExitCode {
     // A closed pipe, as with `| head`, is not an error worth reporting.
     let _ = io::stdout().lock().write_all(out.as_bytes());
     report(chosen, cli.diagnostics);
+    ExitCode::SUCCESS
+}
+
+/// Page `n`, from 1, or `None` after saying on stderr that there is no such
+/// page.
+fn pick_page<'a>(path: &Path, pages: &'a [PageScene], n: usize) -> Option<&'a PageScene> {
+    let page = n.checked_sub(1).and_then(|i| pages.get(i));
+    if page.is_none() {
+        eprintln!(
+            "drawtui: {} has {} page{}; there is no page {n}",
+            path.display(),
+            pages.len(),
+            if pages.len() == 1 { "" } else { "s" }
+        );
+    }
+    page
+}
+
+fn view(path: &Path, page: usize, render: &RenderArgs, diagnostics: bool) -> ExitCode {
+    let Some(pages) = load(path, &render.options()) else {
+        return ExitCode::FAILURE;
+    };
+    if pick_page(path, &pages, page).is_none() {
+        return ExitCode::from(2);
+    }
+    if !io::stdout().is_terminal() {
+        eprintln!(
+            "drawtui: view needs a terminal; to write the diagram to a file or a pipe, run drawtui {}",
+            path.display()
+        );
+        return ExitCode::from(2);
+    }
+    // The viewer draws on a terminal, so `auto` detects as it would for one;
+    // `never` keeps bold and the other styles, as NO_COLOR does.
+    let depth =
+        color_depth(render.color, true, &|name| std::env::var_os(name)).unwrap_or(ColorDepth::None);
+    let mut viewer = view::Viewer::new(pages, &render.raster_options(), depth, page - 1);
+    if let Err(err) = view::run(&mut viewer) {
+        eprintln!("drawtui: terminal error: {err}");
+        return ExitCode::FAILURE;
+    }
+    report(viewer.pages(), diagnostics);
     ExitCode::SUCCESS
 }
 

@@ -60,7 +60,7 @@ pub use scene::{
     Align, Color, Edge, Item, Label, Marker, Node, NodeKind, PageScene, Point, Rect, Scene, Size,
     Span, SpanKind, Stroke, TextStyle, Weight,
 };
-pub use write::{ColorDepth, write_ansi, write_text};
+pub use write::{AnsiColor, ColorDepth, write_ansi, write_text};
 
 /// Converts a `.drawio` or `.drawio.svg` file into one [`Scene`] per page.
 ///
