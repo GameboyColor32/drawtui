@@ -18,5 +18,14 @@ Small draw.io files drawn for this project, one per feature (Q19 in [architectur
 | `malformed-cells.drawio` | Cells that parse drops: no id, a duplicate id, a missing parent, a cycle, a bad number, a coordinate beyond the limit |
 | `malformed-page.drawio` | One good page beside pages with bad base64, bad deflate and a non-model root |
 | `malformed-xml.drawio` | Truncated XML: the one corpus file that fails to decode |
+| `nesting.drawio` | A group, a container with a relative child, horizontal and vertical swimlanes, a collapsed swimlane, a table |
+| `shapes.drawio` | Each kind of shape: rectangles, rounded, ellipses, text, images, other shapes and a stencil that fall back, a style without defaults, dashed and heavy borders |
+| `html-labels.drawio` | Every HTML element Q4 lists, CSS colours and emphasis, entities, a control character, and a plain-text label |
+| `colours.drawio` | Three pages, one per adaptive colours setting; `light-dark()` pairs, named and `rgb()` colours, `none`, invalid colours, page backgrounds |
+| `connections.drawio` | Connection points, markers, edge labels, an edge ending on an edge, ends inside a collapsed or hidden cell, and missing ends with and without a point |
+| `ignored.drawio` | One cell per property v1 ignores, and a page with shadows and math on |
+| `placeholders.drawio` | `%name%` placeholders from the cell, an ancestor and the page, an escaped one, and unknown ones; two pages |
 
 The compressed pages were made as draw.io makes them: `encodeURIComponent`, raw deflate, then base64. Their `dump` snapshots in `crates/core/tests/snapshots/` show what they hold.
+
+Each file has three snapshots there: `dump`, the cells as parsed; `model`, the diagram as resolved, with every diagnostic the file should raise; and `render`, the output.

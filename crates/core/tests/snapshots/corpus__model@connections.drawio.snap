@@ -1,0 +1,70 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/connections.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "k1")
+  adaptive colours: auto, no background
+  vertex "a" rect at (40, 40) size 80x40
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "A"
+  vertex "b" rect at (280, 40) size 80x40
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "B"
+  vertex "c" rect at (280, 200) size 80x40
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "C"
+  vertex "folded" swimlane at (40, 300) size 120x23
+    header: 23 on the top
+    shape: swimlane
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Folded"[bold]
+  edge "ports"
+    source: vertex "a" at (1, 0.5) + (0, 0)
+    target: vertex "b" at (0, 0.5) + (0, 0)
+    line: default, width 1
+    markers: arrow at the start, arrow at the end
+    label "ports" along 0, across 0, offset (0, 0): center, middle
+      | "ports"
+    label "ports-start" along -0.8, across 0, offset (0, 0): center, middle
+      | "1"
+    label "ports-end" along 0.8, across 10, offset (0, -2): center, middle
+      | "n"
+  edge "branch"
+    source: edge "ports"
+    target: vertex "c"
+    line: default, width 1
+    markers: none at the start, arrow at the end
+    label "branch" along 0, across 0, offset (0, 0): center, middle
+      | "branch"
+  edge "to-folded"
+    source: vertex "a"
+    target: vertex "folded"
+    line: default, width 1
+    markers: none at the start, arrow at the end
+  edge "to-ghost"
+    source: vertex "c"
+    target: point (480, 220)
+    line: default, width 1
+    markers: none at the start, arrow at the end
+  edge "invisible"
+    source: vertex "b"
+    target: vertex "c"
+    line: none
+    markers: none at the start, none at the end
+  diagnostics: 2
+    warning[missing-terminal] cell to-ghost: target "ghost" is not on the page; drawn loose
+    error[missing-terminal] cell to-ghost-no-point: target "ghost" is not on the page; skipped

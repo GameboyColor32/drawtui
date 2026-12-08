@@ -1,0 +1,93 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/nesting.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "n1")
+  model: dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0"
+  cell "0"
+  cell "1" parent "0"
+  cell "group" parent "1" vertex
+    value: ""
+    style: group
+    geometry: x 40, y 40, width 200, height 60
+  cell "g-left" parent "group" vertex
+    value: "Left"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 0, y 0, width 80, height 60
+  cell "g-right" parent "group" vertex
+    value: "Right"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 120, y 0, width 80, height 60
+  cell "box" parent "1" vertex
+    value: "Container"
+    style: rounded=0; whiteSpace=wrap; html=1; container=1; verticalAlign=top
+    geometry: x 280, y 40, width 200, height 120
+  cell "box-child" parent "box" vertex
+    value: "Inside"
+    style: rounded=1; whiteSpace=wrap; html=1
+    geometry: x 20, y 40, width 80, height 40
+  cell "box-port" parent "box" vertex
+    value: ""
+    style: ellipse; fillColor=#000000
+    geometry: x 1, y 0.5, width 10, height 10, relative
+    offset: (-5, -5)
+  cell "lane" parent "1" vertex
+    value: "Lane"
+    style: swimlane; whiteSpace=wrap; html=1
+    geometry: x 40, y 200, width 200, height 120
+  cell "lane-child" parent "lane" vertex
+    value: "Step"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 20, y 40, width 80, height 40
+  cell "pool" parent "1" vertex
+    value: "Pool"
+    style: swimlane; horizontal=0; whiteSpace=wrap; html=1; startSize=30
+    geometry: x 280, y 200, width 200, height 120
+  cell "pool-child" parent "pool" vertex
+    value: "Task"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 50, y 40, width 80, height 40
+  cell "pool-edge" parent "pool" edge source "pool-child" target "lane-child"
+    value: ""
+    style: edgeStyle=orthogonalEdgeStyle; rounded=0; orthogonalLoop=1; jettySize=auto; html=1
+    geometry: x 0, y 0, width 0, height 0, relative
+    points: (90, 100)
+  cell "folded" parent "1" vertex collapsed
+    value: "Folded"
+    style: swimlane; whiteSpace=wrap; html=1
+    geometry: x 520, y 40, width 120, height 23
+  cell "folded-child" parent "folded" vertex
+    value: "Hidden by folding"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 20, y 40, width 120, height 40
+  cell "table" parent "1" vertex
+    value: ""
+    style: shape=table; startSize=0; container=1; collapsible=0; childLayout=tableLayout; strokeColor=#6c8ebf
+    geometry: x 40, y 360, width 160, height 60
+  cell "row1" parent "table" vertex
+    value: ""
+    style: shape=tableRow; horizontal=0; startSize=0; swimlaneHead=0; swimlaneBody=0; strokeColor=inherit; top=0; left=0; bottom=0; right=0; collapsible=0; dropTarget=0; fillColor=none; points=[[0,0.5],[1,0.5]]; portConstraint=eastwest
+    geometry: x 0, y 0, width 160, height 30
+  cell "c11" parent "row1" vertex
+    value: "Name"
+    style: shape=partialRectangle; html=1; whiteSpace=wrap; connectable=0; strokeColor=inherit; overflow=hidden; fillColor=none; top=0; left=0; bottom=0; right=0; pointerEvents=1
+    geometry: x 0, y 0, width 80, height 30
+  cell "c12" parent "row1" vertex
+    value: "Role"
+    style: shape=partialRectangle; html=1; whiteSpace=wrap; connectable=0; strokeColor=inherit; overflow=hidden; fillColor=none; top=0; left=0; bottom=0; right=0; pointerEvents=1
+    geometry: x 80, y 0, width 80, height 30
+  cell "row2" parent "table" vertex
+    value: ""
+    style: shape=tableRow; horizontal=0; startSize=0; swimlaneHead=0; swimlaneBody=0; strokeColor=inherit; top=0; left=0; bottom=0; right=0; collapsible=0; dropTarget=0; fillColor=none; points=[[0,0.5],[1,0.5]]; portConstraint=eastwest
+    geometry: x 0, y 30, width 160, height 30
+  cell "c21" parent "row2" vertex
+    value: "Ana"
+    style: shape=partialRectangle; html=1; whiteSpace=wrap; connectable=0; strokeColor=inherit; overflow=hidden; fillColor=none; top=0; left=0; bottom=0; right=0; pointerEvents=1
+    geometry: x 0, y 0, width 80, height 30
+  cell "c22" parent "row2" vertex
+    value: "Owner"
+    style: shape=partialRectangle; html=1; whiteSpace=wrap; connectable=0; strokeColor=inherit; overflow=hidden; fillColor=none; top=0; left=0; bottom=0; right=0; pointerEvents=1
+    geometry: x 80, y 0, width 80, height 30

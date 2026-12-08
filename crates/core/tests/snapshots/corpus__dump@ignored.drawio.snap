@@ -1,0 +1,47 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/ignored.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "i1")
+  model: dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="1" shadow="1" background="none"
+  cell "0"
+  cell "1" parent "0"
+  cell "rotated" parent "1" vertex
+    value: "Rotated"
+    style: rounded=0; whiteSpace=wrap; html=1; rotation=30
+    geometry: x 40, y 40, width 120, height 60
+  cell "flipped" parent "1" vertex
+    value: "Flipped"
+    style: shape=step; perimeter=stepPerimeter; whiteSpace=wrap; html=1; fixedSize=1; flipH=1
+    geometry: x 200, y 40, width 120, height 60
+  cell "gradient" parent "1" vertex
+    value: "Gradient"
+    style: rounded=0; whiteSpace=wrap; html=1; fillColor=#dae8fc; gradientColor=#7ea6e0; strokeColor=#6c8ebf
+    geometry: x 360, y 40, width 120, height 60
+  cell "shadow" parent "1" vertex
+    value: "Shadow"
+    style: rounded=0; whiteSpace=wrap; html=1; shadow=1
+    geometry: x 40, y 140, width 120, height 60
+  cell "faded" parent "1" vertex
+    value: "Faded"
+    style: rounded=0; whiteSpace=wrap; html=1; opacity=50
+    geometry: x 200, y 140, width 120, height 60
+  cell "sketched" parent "1" vertex
+    value: "Sketched"
+    style: rounded=0; whiteSpace=wrap; html=1; sketch=1; curveFitting=1; jiggle=2
+    geometry: x 360, y 140, width 120, height 60
+  cell "glass" parent "1" vertex
+    value: "Glass"
+    style: rounded=0; whiteSpace=wrap; html=1; glass=1
+    geometry: x 40, y 240, width 120, height 60
+  cell "vertical" parent "1" vertex
+    value: "Vertical text"
+    style: rounded=0; whiteSpace=wrap; html=1; horizontal=0
+    geometry: x 200, y 240, width 120, height 60
+  cell "curved" parent "1" edge source "rotated" target "faded"
+    value: ""
+    style: curved=1; endArrow=classic; html=1
+    geometry: x 0, y 0, width 0, height 0, relative

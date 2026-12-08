@@ -1,0 +1,74 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/ignored.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "i1")
+  adaptive colours: auto, no background
+  vertex "rotated" rect at (40, 40) size 120x60
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Rotated"
+  vertex "flipped" fallback at (200, 40) size 120x60
+    shape: step
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Flipped"
+  vertex "gradient" rect at (360, 40) size 120x60
+    shape: label
+    border: light-dark(#6c8ebf, #5c79a3), width 1
+    fill: light-dark(#dae8fc, #1d293b)
+    label: center, middle, wrapped
+      | "Gradient"
+  vertex "shadow" rect at (40, 140) size 120x60
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Shadow"
+  vertex "faded" rect at (200, 140) size 120x60
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Faded"
+  vertex "sketched" rect at (360, 140) size 120x60
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Sketched"
+  vertex "glass" rect at (40, 240) size 120x60
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Glass"
+  vertex "vertical" rect at (200, 240) size 120x60
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Vertical text"
+  edge "curved"
+    source: vertex "rotated"
+    target: vertex "faded"
+    line: default, width 1
+    markers: none at the start, arrow at the end
+  diagnostics: 11
+    warning[shape-fallback] cell flipped: step drawn as a rectangle
+    warning[rotation-ignored]: 2 cells are rotated; drawn unrotated
+    warning[property-ignored]: 1 cell is flipped; drawn unflipped
+    warning[property-ignored]: 1 cell has a gradient; filled with its first colour
+    warning[property-ignored]: 1 cell has a shadow; drawn without it
+    warning[property-ignored]: 1 cell is partly transparent; drawn opaque
+    warning[property-ignored]: 1 cell uses the sketch style; drawn plain
+    warning[property-ignored]: 1 cell has the glass effect; drawn without it
+    warning[property-ignored]: 1 cell is a curved edge; drawn with straight segments
+    warning[property-ignored]: the page draws shadows; drawn without them
+    warning[property-ignored]: the page typesets math; formulas show as their source

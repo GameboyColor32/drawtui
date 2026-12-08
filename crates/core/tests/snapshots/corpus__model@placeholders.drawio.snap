@@ -1,0 +1,35 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/placeholders.drawio
+---
+pages: 2
+
+page 1 of 2: "Services" (id "p1")
+  adaptive colours: auto, no background
+  vertex "team" text at (40, 40) size 280x120
+    shape: label
+    border: none
+    fill: none
+    property team: "payments"
+    property owner: "Ana"
+  vertex "svc" rect at (40, 40) size 280x120 in "team"
+    shape: label
+    border: default, width 1
+    fill: default
+    property name: "Billing"
+    property owner: "Bo"
+    label: center, middle, wrapped
+      | "Billing (payments) by Bo"
+      | "page 1 of 2: Services"
+      | "svc is 280x120"
+      | "%escaped% %missing% %date%"
+
+page 2 of 2: "Notes" (id "p2")
+  adaptive colours: auto, no background
+  vertex "note" text at (40, 40) size 120x30
+    shape: label
+    border: none
+    fill: none
+    label: left, top
+      | "On Notes"

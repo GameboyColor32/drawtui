@@ -1,0 +1,78 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/connections.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "k1")
+  model: dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0"
+  cell "0"
+  cell "1" parent "0"
+  cell "a" parent "1" vertex
+    value: "A"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 40, y 40, width 80, height 40
+  cell "b" parent "1" vertex
+    value: "B"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 280, y 40, width 80, height 40
+  cell "c" parent "1" vertex
+    value: "C"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 280, y 200, width 80, height 40
+  cell "folded" parent "1" vertex collapsed
+    value: "Folded"
+    style: swimlane; whiteSpace=wrap; html=1
+    geometry: x 40, y 300, width 120, height 23
+  cell "inside" parent "folded" vertex
+    value: "Inside"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 20, y 40, width 80, height 40
+  cell "hidden" parent "1" vertex hidden
+    value: "Hidden"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 480, y 40, width 80, height 40
+  cell "ports" parent "1" edge source "a" target "b"
+    value: "ports"
+    style: edgeStyle=orthogonalEdgeStyle; rounded=0; orthogonalLoop=1; jettySize=auto; html=1; exitX=1; exitY=0.5; exitDx=0; exitDy=0; entryX=0; entryY=0.5; entryDx=0; entryDy=0; startArrow=oval; startFill=1; endArrow=block; endFill=1
+    geometry: x 0, y 0, width 0, height 0, relative
+  cell "ports-start" parent "ports" vertex
+    value: "1"
+    style: edgeLabel; html=1; align=center; verticalAlign=middle; resizable=0; points=[]
+    geometry: x -0.8, y 0, width 0, height 0, relative
+    offset: (0, 0)
+  cell "ports-end" parent "ports" vertex
+    value: "n"
+    style: edgeLabel; html=1; align=center; verticalAlign=middle; resizable=0; points=[]
+    geometry: x 0.8, y 10, width 0, height 0, relative
+    offset: (0, -2)
+  cell "ports-hidden-label" parent "ports" vertex hidden
+    value: "hidden label"
+    style: edgeLabel; html=1; align=center; verticalAlign=middle; resizable=0; points=[]
+    geometry: x 0, y 0, width 0, height 0, relative
+  cell "branch" parent "1" edge source "ports" target "c"
+    value: "branch"
+    style: edgeStyle=orthogonalEdgeStyle; rounded=0; orthogonalLoop=1; jettySize=auto; html=1
+    geometry: x 0, y 0, width 0, height 0, relative
+  cell "to-folded" parent "1" edge source "a" target "inside"
+    value: ""
+    style: edgeStyle=orthogonalEdgeStyle; rounded=0; orthogonalLoop=1; jettySize=auto; html=1
+    geometry: x 0, y 0, width 0, height 0, relative
+  cell "to-ghost" parent "1" edge source "c" target "ghost"
+    value: ""
+    style: edgeStyle=orthogonalEdgeStyle; rounded=0; orthogonalLoop=1; jettySize=auto; html=1
+    geometry: x 0, y 0, width 0, height 0, relative
+    target point: (480, 220)
+  cell "to-ghost-no-point" parent "1" edge source "c" target "ghost"
+    value: ""
+    style: edgeStyle=orthogonalEdgeStyle; rounded=0; orthogonalLoop=1; jettySize=auto; html=1
+    geometry: x 0, y 0, width 0, height 0, relative
+  cell "to-hidden" parent "1" edge source "b" target "hidden"
+    value: ""
+    style: edgeStyle=orthogonalEdgeStyle; rounded=0; orthogonalLoop=1; jettySize=auto; html=1
+    geometry: x 0, y 0, width 0, height 0, relative
+  cell "invisible" parent "1" edge source "b" target "c"
+    value: ""
+    style: endArrow=none; html=1; strokeColor=none
+    geometry: x 0, y 0, width 0, height 0, relative

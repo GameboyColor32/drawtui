@@ -1,0 +1,102 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/shapes.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "s1")
+  adaptive colours: auto, no background
+  vertex "rect" rect at (40, 40) size 120x60
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Rectangle"
+  vertex "rounded" rounded at (200, 40) size 120x60
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Rounded"
+  vertex "ellipse" rounded at (360, 40) size 120x60
+    shape: ellipse
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Ellipse"
+  vertex "circle" rounded at (520, 40) size 60x60
+    shape: ellipse
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Circle"
+  vertex "text" text at (40, 140) size 60x30
+    shape: label
+    border: none
+    fill: none
+    label: center, middle, wrapped
+      | "Text"
+  vertex "image" image at (200, 140) size 60x60
+    shape: image
+    border: default, width 1
+    fill: default
+    label: center, top
+      | "Logo"
+  vertex "bare-image" image at (360, 140) size 60x60
+    shape: image
+    border: default, width 1
+    fill: default
+  vertex "icon" image at (520, 140) size 160x60
+    shape: label
+    border: default, width 1
+    fill: default
+    label: left, middle, wrapped
+      | "Labelled icon"[bold]
+  vertex "rhombus" fallback at (40, 240) size 120x60
+    shape: rhombus
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Decision"
+  vertex "cylinder" fallback at (200, 240) size 120x60
+    shape: cylinder3
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Database"
+  vertex "cloud" fallback at (360, 240) size 120x60
+    shape: cloud
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Cloud"
+  vertex "lambda" fallback at (520, 240) size 60x60
+    shape: mxgraph.aws4.resourceIcon
+    border: light-dark(#ffffff, #121212), width 1
+    fill: light-dark(#ed7100, #d86d0c)
+    label: center, top
+      | "Lambda"[light-dark(#232f3e, #bdc7d4)]
+  vertex "no-defaults" rect at (40, 340) size 120x60
+    shape: rect
+    border: light-dark(#000000, #ededed), width 1
+    fill: none
+    label: center, middle
+      | "No defaults"
+  vertex "dashed-heavy" rect at (200, 340) size 120x60
+    shape: label
+    border: default, width 3, dashed
+    fill: default
+    label: center, middle, wrapped
+      | "Dashed and heavy"
+  vertex "no-border" rect at (360, 340) size 120x60
+    shape: label
+    border: none
+    fill: light-dark(#f5f5f5, #1a1a1a)
+    label: center, middle, wrapped
+      | "No border"
+  diagnostics: 4
+    warning[shape-fallback] cell rhombus: rhombus drawn as a rectangle
+    warning[shape-fallback] cell cylinder: cylinder3 drawn as a rectangle
+    warning[shape-fallback] cell cloud: cloud drawn as a rectangle
+    warning[shape-fallback] cell lambda: mxgraph.aws4.resourceIcon drawn as a rectangle

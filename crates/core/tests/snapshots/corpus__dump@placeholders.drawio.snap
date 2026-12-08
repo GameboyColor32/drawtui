@@ -1,0 +1,32 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/placeholders.drawio
+---
+pages: 2
+
+page 1 of 2: "Services" (id "p1")
+  model: dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0"
+  cell "0"
+  cell "1" parent "0"
+  cell "team" parent "1" vertex
+    value: ""
+    style: group
+    geometry: x 40, y 40, width 280, height 120
+    property team: "payments"
+    property owner: "Ana"
+  cell "svc" parent "team" vertex placeholders
+    value: "%name% (%team%) by %owner%<br>page %pagenumber% of %pagecount%: %page%<br>%id% is %width%x%height%<br>%%escaped% %missing% %date%"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 0, y 0, width 280, height 120
+    property name: "Billing"
+    property owner: "Bo"
+
+page 2 of 2: "Notes" (id "p2")
+  model: dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0"
+  cell "0"
+  cell "1" parent "0"
+  cell "note" parent "1" vertex placeholders
+    value: "On %page%"
+    style: text; html=1
+    geometry: x 40, y 40, width 120, height 30

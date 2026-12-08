@@ -1,0 +1,65 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/colours.drawio
+---
+pages: 3
+
+page 1 of 3: "Auto" (id "c1")
+  model: dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0" background="#FFFFFF"
+  cell "0"
+  cell "1" parent "0"
+  cell "a-blue" parent "1" vertex
+    value: "Blue"
+    style: rounded=0; whiteSpace=wrap; html=1; fillColor=#dae8fc; strokeColor=#6c8ebf
+    geometry: x 40, y 40, width 120, height 60
+  cell "a-pair" parent "1" vertex
+    value: "Own dark colours"
+    style: rounded=0; whiteSpace=wrap; html=1; fillColor=light-dark(#FFF2CC,#4D3A00); strokeColor=light-dark(#D6B656,#B8962E); fontColor=light-dark(#000000,#FFFFFF)
+    geometry: x 200, y 40, width 120, height 60
+  cell "default" parent "1" vertex
+    value: "Default colours"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 360, y 40, width 120, height 60
+  cell "named" parent "1" vertex
+    value: "Named and rgb()"
+    style: rounded=0; whiteSpace=wrap; html=1; fillColor=lightgray; fontColor=rgb(128, 0, 0)
+    geometry: x 40, y 140, width 120, height 60
+  cell "none" parent "1" vertex
+    value: "No colours"
+    style: rounded=0; whiteSpace=wrap; html=1; fillColor=none; strokeColor=none
+    geometry: x 200, y 140, width 120, height 60
+  cell "invalid" parent "1" vertex
+    value: "Invalid"
+    style: rounded=0; whiteSpace=wrap; html=1; fillColor=bananas; fontColor=#12
+    geometry: x 360, y 140, width 120, height 60
+  cell "html" parent "1" vertex
+    value: "<font color=\"#ff0000\">red</font> text"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 40, y 240, width 120, height 60
+
+page 2 of 3: "Simple" (id "c2")
+  model: dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0" adaptiveColors="simple"
+  cell "0"
+  cell "1" parent "0"
+  cell "s-blue" parent "1" vertex
+    value: "Blue"
+    style: rounded=0; whiteSpace=wrap; html=1; fillColor=#dae8fc; strokeColor=#6c8ebf
+    geometry: x 40, y 40, width 120, height 60
+  cell "s-pair" parent "1" vertex
+    value: "Own dark colours"
+    style: rounded=0; whiteSpace=wrap; html=1; fillColor=light-dark(#FFF2CC,#4D3A00); strokeColor=light-dark(#D6B656,#B8962E); fontColor=light-dark(#000000,#FFFFFF)
+    geometry: x 200, y 40, width 120, height 60
+
+page 3 of 3: "None" (id "c3")
+  model: dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0" background="#f5f5f5" adaptiveColors="none"
+  cell "0"
+  cell "1" parent "0"
+  cell "n-blue" parent "1" vertex
+    value: "Blue"
+    style: rounded=0; whiteSpace=wrap; html=1; fillColor=#dae8fc; strokeColor=#6c8ebf
+    geometry: x 40, y 40, width 120, height 60
+  cell "n-pair" parent "1" vertex
+    value: "Own dark colours"
+    style: rounded=0; whiteSpace=wrap; html=1; fillColor=light-dark(#FFF2CC,#4D3A00); strokeColor=light-dark(#D6B656,#B8962E); fontColor=light-dark(#000000,#FFFFFF)
+    geometry: x 200, y 40, width 120, height 60
