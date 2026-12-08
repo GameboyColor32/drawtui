@@ -1,0 +1,30 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/layers.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "l1")
+  model: dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0"
+  cell "0"
+  cell "1" parent "0"
+  cell "2" parent "1" vertex
+    value: "Base layer"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 40, y 40, width 120, height 60
+  cell "notes" parent "0"
+    value: "Notes"
+  cell "3" parent "notes" vertex
+    value: "On the notes layer"
+    style: text; html=1
+    geometry: x 40, y 140, width 140, height 30
+  cell "hidden-layer" parent "0" hidden
+    value: "Hidden"
+  cell "4" parent "hidden-layer" vertex
+    value: "On a hidden layer"
+    geometry: x 240, y 40, width 120, height 60
+  cell "5" parent "1" vertex hidden
+    value: "Hidden cell"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 240, y 140, width 120, height 60

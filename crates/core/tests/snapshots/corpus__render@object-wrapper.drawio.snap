@@ -1,0 +1,8 @@
+---
+source: crates/core/tests/corpus.rs
+expression: render_text(input)
+input_file: corpus/object-wrapper.drawio
+---
+pages: 1
+
+== Page-1 (0x0)

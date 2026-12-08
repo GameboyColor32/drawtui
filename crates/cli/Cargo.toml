@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
 drawtui-core.workspace = true
 drawtui-png.workspace = true
 drawtui-ratatui.workspace = true

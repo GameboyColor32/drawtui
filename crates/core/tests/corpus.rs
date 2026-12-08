@@ -1,5 +1,5 @@
-//! Snapshot harness over `corpus/`: one snapshot per file, showing what
-//! `convert` and `raster` make of it.
+//! Snapshot harness over `corpus/`. Each file gets two snapshots: `dump`, the
+//! cells as parsed, and `render`, what `convert` and `raster` make of it.
 //!
 //! Review changes with `cargo insta review`, or accept every change with
 //! `INSTA_UPDATE=always cargo test`.
@@ -8,8 +8,8 @@ use std::fmt::Write as _;
 
 use drawtui_core::{Grid, Options, RasterOptions, convert, raster};
 
-#[test]
-fn corpus() {
+/// Calls `check` on every corpus file, with snapshots named after the file.
+fn each_corpus_file(check: impl Fn(&[u8])) {
     insta::glob!("../../../corpus", "*.drawio*", |path| {
         let input = std::fs::read(path).expect("corpus file is readable");
         // glob! derives the suffix from the paths it matched, which leaves it
@@ -20,12 +20,28 @@ fn corpus() {
             .and_then(|n| n.to_str())
             .expect("UTF-8 file name");
         insta::with_settings!({ snapshot_suffix => name }, {
-            insta::assert_snapshot!(render(&input));
+            check(&input);
         });
     });
 }
 
-fn render(input: &[u8]) -> String {
+#[test]
+fn dump() {
+    each_corpus_file(|input| {
+        let text = match drawtui_core::dump(input, &Options::default()) {
+            Ok(text) => text,
+            Err(err) => format!("error: {err}\n"),
+        };
+        insta::assert_snapshot!(text);
+    });
+}
+
+#[test]
+fn render() {
+    each_corpus_file(|input| insta::assert_snapshot!(render_text(input)));
+}
+
+fn render_text(input: &[u8]) -> String {
     let pages = match convert(input, &Options::default()) {
         Ok(pages) => pages,
         Err(err) => return format!("error: {err}\n"),

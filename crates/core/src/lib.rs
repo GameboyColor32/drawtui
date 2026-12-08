@@ -22,19 +22,24 @@
 //! # Ok::<(), drawtui_core::DecodeError>(())
 //! ```
 //!
-//! The pipeline is not written yet: [`convert`] checks the input size and
-//! returns no pages, and [`raster`] returns a blank grid.
+//! The pipeline is only partly written: [`convert`] decodes and parses every
+//! page and reports what it found as diagnostics, but resolve and layout are
+//! still to come, so each page's Scene is empty and [`raster`] returns a
+//! blank grid.
 //!
 //! Not made or endorsed by draw.io Ltd.
 
+mod decode;
 mod diagnostic;
+mod dump;
 mod error;
 mod grid;
 mod options;
+mod parse;
 mod scene;
 
 pub use diagnostic::{Diagnostic, DiagnosticCode, Severity};
-pub use error::DecodeError;
+pub use error::{DecodeError, LimitKind};
 pub use grid::{Grid, GridCell, Modifiers};
 pub use options::{
     Fit, GlyphProfile, LayoutOptions, Limits, Options, RasterOptions, RouterKind, Theme,
@@ -54,12 +59,47 @@ pub use scene::{
 /// [`DecodeError`] when the input is not a draw.io file, or breaks a size
 /// limit in `opts.limits`.
 pub fn convert(input: &[u8], opts: &Options) -> Result<Vec<PageScene>, DecodeError> {
-    let len = u64::try_from(input.len()).unwrap_or(u64::MAX);
-    let max = opts.limits.max_input_bytes;
-    if len > max {
-        return Err(DecodeError::InputTooLarge { len, max });
+    let file = decode::decode(input, &opts.limits)?;
+    let pages = file
+        .pages
+        .iter()
+        .map(|page| {
+            let (_document, diagnostics) = parse::parse(page, &opts.limits);
+            PageScene {
+                name: page.name.clone(),
+                scene: Scene {
+                    schema: Scene::SCHEMA,
+                    size: Size::default(),
+                    background: Color::Default,
+                    items: Vec::new(),
+                    diagnostics,
+                },
+            }
+        })
+        .collect();
+    Ok(pages)
+}
+
+/// Lists every page's cells as parsed, with their diagnostics: the output of
+/// `drawtui dump`.
+///
+/// Hidden, and outside the semver promise: the text format may change in any
+/// release. It returns text rather than the parsed types, so those stay
+/// internal (Q11).
+///
+/// # Errors
+///
+/// The same as [`convert`].
+#[doc(hidden)]
+pub fn dump(input: &[u8], opts: &Options) -> Result<String, DecodeError> {
+    let file = decode::decode(input, &opts.limits)?;
+    let count = file.pages.len();
+    let mut out = format!("pages: {count}\n");
+    for (index, page) in file.pages.iter().enumerate() {
+        let (document, diagnostics) = parse::parse(page, &opts.limits);
+        dump::page(&mut out, index, count, page, &document, &diagnostics);
     }
-    Ok(Vec::new())
+    Ok(out)
 }
 
 /// Paints a [`Scene`] into a [`Grid`]: one glyph, colour pair and owner per
@@ -80,12 +120,28 @@ mod tests {
 
     #[test]
     fn convert_rejects_input_over_the_limit() {
-        let opts = Options::default().with_limits(Limits::default().with_max_input_bytes(4));
+        let opts = Options::default().with_limits(Limits::default().with_max_input_bytes(9));
+        assert_eq!(convert(b"<mxfile/>", &opts), Ok(Vec::new()));
         assert_eq!(
-            convert(b"<mxfile/>", &opts),
-            Err(DecodeError::InputTooLarge { len: 9, max: 4 })
+            convert(b"<mxfile />", &opts),
+            Err(DecodeError::LimitExceeded {
+                limit: LimitKind::InputBytes,
+                max: 9
+            })
         );
-        assert_eq!(convert(b"<mx>", &opts), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn convert_gives_one_scene_per_page_with_its_diagnostics() {
+        let input = br#"<mxfile><diagram name="A"/><diagram name="B">%</diagram></mxfile>"#;
+        let pages = convert(input, &Options::default()).expect("decodes");
+        let names: Vec<_> = pages.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["A", "B"]);
+        assert!(pages[0].scene.diagnostics.is_empty());
+        assert_eq!(
+            pages[1].scene.diagnostics[0].code,
+            DiagnosticCode::PageUndecodable
+        );
     }
 
     #[test]
