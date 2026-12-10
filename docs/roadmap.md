@@ -46,7 +46,7 @@ Each arrow is a dependency. The gate that closes each phase is listed under it b
 | 3. Boxes on screen | 2 | `drawtui FILE` prints boxes, labels and colours | Done |
 | 4. Connections | 3 | Complete diagrams, with lines and arrows routed around boxes | Done |
 | 5. Widget and viewer | 3 | `drawtui-ratatui` and `drawtui view FILE`, with scrolling and hit-testing | Done |
-| 6. JSON and PNG | 3 | `--format json` and `--format png` | Not started |
+| 6. JSON and PNG | 3 | `--format json` and `--format png` | In progress: JSON done, PNG next |
 | 7. Release 0.1.0 | 4, 5, 6 | 0.1.0 on crates.io; repository public | Not started |
 
 ## Phases
@@ -135,8 +135,10 @@ Gate: `view` runs on every corpus file, and the widget builds for wasm32.
 
 Proof that the Scene serves outputs other than a terminal.
 
-- [ ] `serde` on the public types; `--format json`
-- [ ] PNG exporter: a bundled monospace font under MIT or Apache-2.0, not OFL (Q17); box, block and braille glyphs drawn as shapes; `--format png` (Q13)
+The phase ships as two branches, 6a for JSON and 6b for PNG, so JSON can merge while the font is chosen. It is done when both have merged.
+
+- [x] 6a: `serde` on the Scene, the Grid and the diagnostics, in a shape for any language; `--format json`
+- [ ] 6b: PNG exporter: a bundled monospace font under MIT or Apache-2.0, not OFL (Q17); box, block and braille glyphs drawn as shapes; `--format png` (Q13)
 
 Gate: the JSON round-trips, and every corpus PNG is checked by eye.
 
