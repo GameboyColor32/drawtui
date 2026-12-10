@@ -4,6 +4,8 @@ use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
 
+use drawtui_core::{Options, PageScene, convert};
+
 const BIN: &str = env!("CARGO_BIN_EXE_drawtui");
 
 fn corpus(name: &str) -> PathBuf {
@@ -119,6 +121,27 @@ fn color_always_writes_escape_sequences() {
         path.to_str().unwrap(),
     ]);
     assert!(!text(&out.stdout).contains('\x1b'));
+}
+
+#[test]
+fn format_json_writes_the_chosen_pages_as_an_array() {
+    let path = corpus("colours.drawio");
+    let file = path.to_str().unwrap();
+    let names = |out: &Output| {
+        assert!(out.status.success(), "{}", text(&out.stderr));
+        let stdout = text(&out.stdout);
+        assert!(!stdout.contains('\x1b'), "{stdout}");
+        let pages: Vec<PageScene> = serde_json::from_str(stdout).expect("JSON of pages");
+        pages.into_iter().map(|p| p.name).collect::<Vec<_>>()
+    };
+    let out = run(&["--format", "json", "--color", "always", "--page", "2", file]);
+    assert_eq!(names(&out), ["Simple"]);
+
+    let out = run(&["--format", "json", "--page", "all", file]);
+    assert_eq!(names(&out), ["Auto", "Simple", "None"]);
+    let pages: Vec<PageScene> = serde_json::from_slice(&out.stdout).unwrap();
+    let input = std::fs::read(&path).unwrap();
+    assert_eq!(pages, convert(&input, &Options::default()).unwrap());
 }
 
 #[test]

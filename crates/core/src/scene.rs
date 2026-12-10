@@ -7,6 +7,7 @@ use crate::grid::Modifiers;
 
 /// One page of the file, converted.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
 pub struct PageScene {
     /// The page name as draw.io shows it on its tab.
@@ -18,6 +19,7 @@ pub struct PageScene {
 /// A page laid out on the cell grid: what [`raster`](crate::raster) paints,
 /// and what hit-testing and JSON read.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
 pub struct Scene {
     /// Version of the JSON shape; equals [`Scene::SCHEMA`] for this release.
@@ -39,6 +41,7 @@ impl Scene {
 
 /// A width and height in cells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
 pub struct Size {
     /// Columns.
@@ -57,6 +60,7 @@ impl Size {
 
 /// A cell position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
 pub struct Point {
     /// Column.
@@ -75,6 +79,7 @@ impl Point {
 
 /// A rectangle of cells, borders included.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
 pub struct Rect {
     /// Leftmost column.
@@ -102,6 +107,11 @@ impl Rect {
 
 /// A diagram element in the Scene.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(tag = "type", rename_all = "kebab-case")
+)]
 #[non_exhaustive]
 pub enum Item {
     /// A vertex: a box, a text, a container.
@@ -123,6 +133,7 @@ impl Item {
 
 /// A vertex, drawn as a rectangle of cells.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
 pub struct Node {
     /// The draw.io `mxCell` id.
@@ -142,11 +153,17 @@ pub struct Node {
     /// The cell's link. Data only: never followed.
     pub link: Option<String>,
     /// Custom properties from an `<object>` wrapper, in document order.
+    #[cfg_attr(feature = "serde", serde(with = "crate::json::properties"))]
     pub properties: Vec<(String, String)>,
 }
 
 /// How a node is drawn (Q5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(tag = "type", rename_all = "kebab-case")
+)]
 #[non_exhaustive]
 pub enum NodeKind {
     /// A rectangle with square corners. Every unsupported shape becomes one.
@@ -175,6 +192,7 @@ pub enum NodeKind {
 /// which takes the cell before the end. A loose end carries its arrowhead
 /// itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
 pub struct Edge {
     /// The draw.io `mxCell` id.
@@ -202,6 +220,11 @@ pub struct Edge {
 
 /// The marker at one end of an edge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "kebab-case")
+)]
 #[non_exhaustive]
 pub enum Marker {
     /// No marker.
@@ -218,6 +241,7 @@ pub enum Marker {
 /// beyond its height, are cut by [`raster`](crate::raster) with the glyph
 /// profile's truncation marker; the Scene keeps the full text.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
 pub struct Label {
     /// The cells the text occupies: the full width of the space for it, and
@@ -231,6 +255,11 @@ pub struct Label {
 
 /// Horizontal alignment of a label's lines.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "kebab-case")
+)]
 #[non_exhaustive]
 pub enum Align {
     /// Against the left edge.
@@ -244,6 +273,7 @@ pub enum Align {
 
 /// A run of text with one style.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
 pub struct Span {
     /// The text. Empty for a [`SpanKind::Rule`]; `|` for a
@@ -257,6 +287,11 @@ pub struct Span {
 
 /// What a span draws.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "kebab-case")
+)]
 #[non_exhaustive]
 pub enum SpanKind {
     /// Its text.
@@ -271,6 +306,7 @@ pub enum SpanKind {
 
 /// How a span of text looks.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
 pub struct TextStyle {
     /// Bold, italic, underline and strikethrough.
@@ -283,6 +319,7 @@ pub struct TextStyle {
 
 /// How a border or edge line is drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
 pub struct Stroke {
     /// The line colour.
@@ -295,6 +332,11 @@ pub struct Stroke {
 
 /// Line thickness.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "kebab-case")
+)]
 #[non_exhaustive]
 pub enum Weight {
     /// A normal line.

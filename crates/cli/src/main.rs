@@ -31,7 +31,8 @@ struct Cli {
     command: Option<Command>,
     /// The diagram to print: a .drawio or .drawio.svg file, or - for stdin.
     file: Option<PathBuf>,
-    /// The page to print, from 1, or `all` for every page under a title line.
+    /// The page to print, from 1, or `all` for every page, each under a title
+    /// line.
     #[arg(long, value_name = "N|all", default_value = "1", value_parser = parse_page)]
     page: PageChoice,
     #[command(flatten)]
@@ -180,6 +181,9 @@ enum FormatChoice {
     Ansi,
     /// Plain text, no escape sequences.
     Text,
+    /// The chosen pages as a JSON array, each a name and its Scene: the
+    /// layout, before glyphs, theme and colour apply.
+    Json,
 }
 
 fn main() -> ExitCode {
@@ -212,15 +216,28 @@ fn print(cli: &Cli, path: &Path) -> ExitCode {
             None => return ExitCode::from(2),
         },
     };
-    let raster_opts = cli.render.raster_options();
-    let depth = match cli.format {
-        FormatChoice::Text => None,
-        FormatChoice::Ansi => color_depth(cli.render.color, io::stdout().is_terminal(), &|name| {
-            std::env::var_os(name)
-        }),
+    let out = match cli.format {
+        FormatChoice::Json => json(chosen),
+        FormatChoice::Text => drawing(chosen, cli, None),
+        FormatChoice::Ansi => {
+            let depth = color_depth(cli.render.color, io::stdout().is_terminal(), &|name| {
+                std::env::var_os(name)
+            });
+            drawing(chosen, cli, depth)
+        }
     };
+    // A closed pipe, as with `| head`, is not an error worth reporting.
+    let _ = io::stdout().lock().write_all(out.as_bytes());
+    report(chosen, cli.diagnostics);
+    ExitCode::SUCCESS
+}
+
+/// The pages drawn as text, with ANSI colours at `depth` if given, each under
+/// a title line with `--page all`.
+fn drawing(pages: &[PageScene], cli: &Cli, depth: Option<ColorDepth>) -> String {
+    let raster_opts = cli.render.raster_options();
     let mut out = String::new();
-    for (i, page) in chosen.iter().enumerate() {
+    for (i, page) in pages.iter().enumerate() {
         if let PageChoice::All = cli.page {
             if i > 0 {
                 out.push('\n');
@@ -233,10 +250,16 @@ fn print(cli: &Cli, path: &Path) -> ExitCode {
             None => write_text(&grid),
         });
     }
-    // A closed pipe, as with `| head`, is not an error worth reporting.
-    let _ = io::stdout().lock().write_all(out.as_bytes());
-    report(chosen, cli.diagnostics);
-    ExitCode::SUCCESS
+    out
+}
+
+/// The pages as a JSON array, always, so one page and `--page all` read the
+/// same way.
+fn json(pages: &[PageScene]) -> String {
+    // Every key is a string and every number fits, so this cannot fail.
+    let mut out = serde_json::to_string_pretty(pages).expect("a Scene always serializes");
+    out.push('\n');
+    out
 }
 
 /// Page `n`, from 1, or `None` after saying on stderr that there is no such

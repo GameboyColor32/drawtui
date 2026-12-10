@@ -7,6 +7,7 @@ use std::fmt;
 /// Only undecodable input fails; everything else degrades and is reported
 /// here.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
 pub struct Diagnostic {
     /// How much the output differs from the diagram.
@@ -47,6 +48,11 @@ impl fmt::Display for Diagnostic {
 
 /// How much the output differs from the diagram.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "kebab-case")
+)]
 #[non_exhaustive]
 pub enum Severity {
     /// Drawn, but not as draw.io draws it: a fallback shape, a truncated
@@ -77,6 +83,11 @@ impl fmt::Display for Severity {
 /// A stable diagnostic code. The kebab-case names never change once
 /// released.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "kebab-case")
+)]
 #[non_exhaustive]
 pub enum DiagnosticCode {
     /// A shape v1 does not draw became a rectangle (Q5).

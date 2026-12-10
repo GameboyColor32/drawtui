@@ -9,6 +9,7 @@ use crate::Color;
 /// Exporters that only need what each cell shows read this: the text and
 /// ANSI writers, PNG, and the widget's painting.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
 pub struct Grid {
     /// Columns.
@@ -55,6 +56,7 @@ impl Grid {
 
 /// What one cell shows, and which Scene item painted it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
 pub struct GridCell {
     /// One grapheme; `""` on the second half of a wide one. A blank cell

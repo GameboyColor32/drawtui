@@ -2,8 +2,9 @@
 //! the cells as parsed; `model`, the diagram as resolved, with the
 //! diagnostics of parse and resolve; and `render_unicode`, `render_ascii`
 //! and `render_latin1box`, the text writer's output in each glyph profile.
-//! The colours file also gets ANSI snapshots, and every file is checked for
-//! lines that pass through boxes.
+//! The colours file also gets ANSI snapshots, every file is checked for
+//! lines that pass through boxes, and, with the `serde` feature, every file's
+//! pages must come back unchanged from JSON.
 //!
 //! Review changes with `cargo insta review`, or accept every change with
 //! `INSTA_UPDATE=always cargo test`.
@@ -79,6 +80,22 @@ fn no_line_crosses_a_box() {
                 }
             }
         }
+    });
+}
+
+/// The phase 6 gate: every page of every corpus file comes back from JSON
+/// unchanged.
+#[cfg(feature = "serde")]
+#[test]
+fn json_round_trips() {
+    each_corpus_file(|input| {
+        let Ok(pages) = convert(input, &Options::default()) else {
+            return;
+        };
+        let json = serde_json::to_string(&pages).expect("a Scene serializes");
+        let back: Vec<drawtui_core::PageScene> =
+            serde_json::from_str(&json).expect("the JSON reads back");
+        assert_eq!(back, pages);
     });
 }
 
