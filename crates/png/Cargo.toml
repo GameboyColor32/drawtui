@@ -1,14 +1,23 @@
 [package]
 name = "drawtui-png"
-description = "Renders drawtui grids as PNG images."
+description = "Renders drawtui grids as PNG images, in a bundled monospace font."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+# MIT, plus the Droid Sans Mono font in fonts/, which is Apache-2.0.
+license = "MIT AND Apache-2.0"
 repository.workspace = true
 
 [dependencies]
+ab_glyph = "0.2.33"
+ab_glyph_rasterizer = "0.1.10"
 drawtui-core.workspace = true
+png = "0.18.1"
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+insta.workspace = true
+unicode-segmentation = "1.13.3"
+unicode-width = "0.2.3"

@@ -1,0 +1,7 @@
+---
+source: crates/png/tests/snapshots.rs
+expression: "png(&grid, opts)"
+input_file: corpus/object-wrapper.drawio
+extension: png
+snapshot_kind: binary
+---

@@ -1,0 +1,6 @@
+---
+source: crates/png/tests/snapshots.rs
+expression: "png(&grid, &PngOptions::for_theme(Theme::Light))"
+extension: png
+snapshot_kind: binary
+---

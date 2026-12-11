@@ -18,9 +18,12 @@ drawtui-png.workspace = true
 drawtui-ratatui.workspace = true
 ratatui = { version = "0.30.2", default-features = false, features = ["crossterm"] }
 serde_json = "1.0.154"
+unicode-segmentation = "1.13.3"
+unicode-width = "0.2.3"
 
 [lints]
 workspace = true
 
 [dev-dependencies]
 insta.workspace = true
+png = "0.18.1"

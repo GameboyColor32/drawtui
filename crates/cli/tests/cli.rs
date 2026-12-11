@@ -4,7 +4,7 @@ use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
 
-use drawtui_core::{Options, PageScene, convert};
+use drawtui_core::{Options, PageScene, RasterOptions, convert, raster};
 
 const BIN: &str = env!("CARGO_BIN_EXE_drawtui");
 
@@ -142,6 +142,49 @@ fn format_json_writes_the_chosen_pages_as_an_array() {
     let pages: Vec<PageScene> = serde_json::from_slice(&out.stdout).unwrap();
     let input = std::fs::read(&path).unwrap();
     assert_eq!(pages, convert(&input, &Options::default()).unwrap());
+}
+
+/// A PNG's size in pixels, and the colour of its top-left pixel.
+fn png_info(bytes: &[u8]) -> ((u32, u32), [u8; 3]) {
+    let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
+        .read_info()
+        .expect("a PNG");
+    let mut pixels = vec![0; reader.output_buffer_size().expect("a size")];
+    let info = reader.next_frame(&mut pixels).expect("a frame");
+    ((info.width, info.height), [pixels[0], pixels[1], pixels[2]])
+}
+
+#[test]
+fn format_png_writes_an_image_of_the_drawing() {
+    let path = corpus("rectangle.drawio");
+    let file = path.to_str().unwrap();
+    let input = std::fs::read(&path).unwrap();
+    let pages = convert(&input, &Options::default()).unwrap();
+    let grid = raster(&pages[0].scene, &RasterOptions::default());
+
+    let out = run(&["--format", "png", file]);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    let (size, corner) = png_info(&out.stdout);
+    // Ten by twenty pixels a cell, on draw.io's dark background.
+    let cells = (u32::from(grid.width), u32::from(grid.height));
+    assert_eq!(size, (cells.0 * 10, cells.1 * 20));
+    assert_eq!(corner, [0x12, 0x12, 0x12]);
+
+    let out = run(&["--format", "png", "--theme", "light", file]);
+    assert_eq!(png_info(&out.stdout).1, [255, 255, 255]);
+}
+
+#[test]
+fn format_png_stacks_every_page_under_its_name() {
+    let path = corpus("multi-page.drawio");
+    let file = path.to_str().unwrap();
+    let out = run(&["--format", "png", "--page", "all", file]);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    // As many rows as the text: a title line per page, a blank line between.
+    let lines = run(&["--format", "text", "--page", "all", file]);
+    let rows = u32::try_from(text(&lines.stdout).lines().count()).unwrap();
+    let ((_, height), _) = png_info(&out.stdout);
+    assert_eq!(height, rows * 20);
 }
 
 #[test]

@@ -278,7 +278,7 @@ v1 has five ways out of the core, plus the CLI.
 | ANSI writer | Grid | String with SGR colour codes, reduced to truecolor, 256, 16 or no colours | `drawtui-core` |
 | JSON | Scene | The Scene through `serde`, for any language | `drawtui-core`, `serde` feature; the CLI writes it with `serde_json` |
 | ratatui widget | Grid, Scene | `SceneView`, a `StatefulWidget` that scrolls the Grid on both axes; `item_at(state, position)` returns the Scene item under a cell | `drawtui-ratatui` |
-| PNG | Grid | The grid drawn with a bundled monospace font; box, block and braille glyphs drawn as shapes so lines always join | `drawtui-png` |
+| PNG | Grid | The Grid drawn in Droid Sans Mono, which the crate bundles; box drawing, blocks, braille, arrows and arrowheads drawn as shapes, so lines always join | `drawtui-png` |
 | CLI | all of the above | `drawtui FILE [--page N\|all] [--max-width N] [--fit compress\|scale] [--glyphs ascii\|unicode\|latin1box] [--theme dark\|light] [--color auto\|always\|never] [--format ansi\|text\|json\|png] [--diagnostics]` prints; `drawtui view FILE [--page N]` takes the same drawing options and opens a scrolling viewer (Q7) | `drawtui` binary |
 
 The CLI detects colour support from whether stdout is a terminal, `NO_COLOR` (no colour, styles kept), `COLORTERM` (`truecolor` or `24bit`) and `TERM` (`dumb` for none, `*256color*` for 256 colours, else 16); `--color` overrides the detection, and `--format text` drops escapes entirely. It exits with 0 on success, 1 when a file cannot be read or decoded, and 2 on a usage error such as a page that does not exist.
@@ -301,6 +301,24 @@ The shape follows the Rust types, field names included, except where the derived
 `Color::Default` is a string rather than `null` because a fill or border can be `Some(Color::Default)`, the terminal's own colour, which is not the same as no fill. Reading refuses a malformed colour or an unknown modifier, ignores unknown fields, and does not check `schema`. A test in `crates/core/src/json.rs` writes the whole shape out, so a change to it shows in review and comes with a `Scene::SCHEMA` bump.
 
 The Grid serializes the same way, though the CLI never writes it. The options, `DecodeError`, `ColorDepth` and `AnsiColor` do not derive `serde`: they are settings and helpers, not output, and deriving it later breaks nothing.
+
+### PNG
+
+`write_png(&grid, &opts, out)` draws each Grid cell as a block of pixels, 10 by 20 by default, twice as tall as wide as the layout assumes, and writes an 8-bit RGB PNG one row of cells at a time, so memory follows the image's width, not its area. `PngOptions` sets the cell size, from 1 to 256 pixels, and the colours `Color::Default` takes: for `Theme::Dark`, draw.io's dark mode background `#121212` and text `#ededed`; for `Theme::Light`, black on white. A Grid with no cells gives one blank cell, since a PNG cannot be empty.
+
+| Characters | Drawn as |
+| --- | --- |
+| Text | Droid Sans Mono, scaled so its advance fills the cell's width, with its line centred in the cell's height. Bold thickens the regular outlines by a pixel and italic slants them by about 11°, since the font has one weight; underline and strikethrough sit where the font's tables put them |
+| Box drawing, U+2500 to U+257F | Shapes at fixed places in the cell, so lines meet across cells: light lines a tenth of the cell's width and at least one pixel, heavy lines twice that, double lines as the outline of the band they cover; dashes, rounded corners and diagonals |
+| Block elements and braille | Halves, eighths, quadrants, shades as an even tint; round braille dots |
+| Arrowheads and arrows | `▶ ◀` as triangles across the cell, `▲ ▼` with a stem to the edge their line comes from; also `← ↑ → ↓ ↔ ↕`, small triangles, squares, circles, diamonds and `✓ ✔ ✗ ✘` |
+| Anything else the font lacks, such as CJK and emoji | A hollow box, across both cells of a wide character |
+
+Combining marks the font has are drawn over the letter before them. Shapes ignore bold and italic, so a line keeps its weight in a bold label.
+
+`drawtui FILE --format png` writes the image to stdout, and exits with 2 if stdout is a terminal, suggesting a redirect. `--theme` picks the background, and the image is always in full colour, so `--color` does not apply. With `--page all` the pages stack in one image, each under its `== name ==` title line and after a blank line, as the text shows them; a stack beyond `Limits::max_output_cells` exits with 2 and suggests `--page N`.
+
+The font is the Android Open Source Project's Droid Sans Mono, under Apache-2.0 (Q17). It covers Latin, Greek and Cyrillic, but no box drawing, blocks, braille, arrows or geometric shapes, hence the shapes. `crates/png/src/font.rs` records its source and checksum, and `crates/png/fonts/NOTICE` holds its licence. The glyph rasterizer uses no float operation but correctly rounded ones, and the deflate encoders are pure Rust, so the bytes are the same on every platform; snapshot tests compare them.
 
 ### The widget
 
@@ -337,8 +355,8 @@ One Cargo workspace of four crates, so heavy dependencies never reach the core (
 | --- | --- | --- | --- |
 | `drawtui-core` | library | `roxmltree`, `miniz_oxide`, `base64`, `percent-encoding`, `unicode-width`, `unicode-segmentation`; optional `serde` | Yes, with and without `serde`, checked in CI |
 | `drawtui-ratatui` | library | core, `ratatui-core` | Yes, checked in CI |
-| `drawtui-png` | library | core, a font rasteriser (`ab_glyph` or `fontdue`), `png`, a bundled monospace font under MIT or Apache-2.0 (Q17) | Not required |
-| `drawtui` | binary | core with `serde`, png, `clap`, `serde_json`; for `view`, the widget crate, `ratatui` and `crossterm` | No |
+| `drawtui-png` | library | core, `ab_glyph` and `ab_glyph_rasterizer`, `png`; bundles Droid Sans Mono, under Apache-2.0 (Q17) | Not required |
+| `drawtui` | binary | core with `serde`, png, `clap`, `serde_json`, and `unicode-segmentation` and `unicode-width` for the page titles in `--page all` images; for `view`, the widget crate, `ratatui` and `crossterm` | No |
 
 ```
 drawtui/
@@ -400,6 +418,7 @@ The same bytes and options give byte-identical output on every platform: stable 
 ### Testing
 
 - Snapshots (`insta`) of the text writer for every corpus file and profile, and ANSI snapshots for colour.
+- PNG snapshots of every corpus page, and of a sheet of every kind of glyph, as images to check by eye when they change.
 - The corpus is drawn for the project, one small file per feature (Q19).
 - Property tests (`proptest`): random rectangles keep their order, alignment and containment after fitting, and no new overlap appears; random boxes and edges never give a line through a box, unless the edge is reported unrouted.
 - Fuzzing (`cargo-fuzz`) from decode to raster: no panic, and limits hold.
@@ -421,6 +440,7 @@ Known limitations of v1:
 - Tables draw a border per cell, so inner borders can look doubled.
 - Emoji and some CJK text can misalign where the terminal's width table differs from `unicode-width`.
 - A font without box-drawing glyphs breaks every profile except `Ascii`.
+- In PNG images, characters the bundled font lacks, such as CJK and emoji, show as hollow boxes.
 
 ## Defaults
 
@@ -462,7 +482,7 @@ All 20 questions are decided. The table records each decision, and the notes bel
 | Q14 | JavaScript package | Not in v1 | Decided |
 | Q15 | Widget interaction | Scrolling on both axes and hit-testing | Decided |
 | Q16 | Performance targets | 300 cells: under 100 ms native, under 500 ms in Chrome. Measured after phase 4 at 60 ms native for 150 boxes and 150 edges (`crates/core/tests/perf.rs`); Chrome not yet measured | Decided |
-| Q17 | Licence | MIT; `drawtui-core` also ships draw.io's stylesheet, which stays Apache-2.0. The font `drawtui-png` bundles must be under MIT or Apache-2.0 too, not OFL, so no third licence enters the packages | Decided |
+| Q17 | Licence | MIT; `drawtui-core` also ships draw.io's stylesheet, which stays Apache-2.0. The font `drawtui-png` bundles must be under MIT or Apache-2.0 too, not OFL, so no third licence enters the packages: it is Droid Sans Mono, under Apache-2.0 | Decided |
 | Q18 | Repository and publishing | Private until 0.1.0, then public with the crates.io release | Decided |
 | Q19 | Test corpus | Own small files committed; private real-world diagrams checked locally, never committed | Decided |
 | Q20 | Embedding in apps | Each app plans its own integration; this project's code, docs and plans name no app | Decided |
