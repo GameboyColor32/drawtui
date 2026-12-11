@@ -6,6 +6,18 @@ use crate::Diagnostic;
 use crate::grid::Modifiers;
 
 /// One page of the file, converted.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{Options, convert};
+///
+/// let input = br#"<mxfile><diagram name="Overview"/><diagram name="Detail"/></mxfile>"#;
+/// let pages = convert(input, &Options::default())?;
+/// assert_eq!(pages[1].name, "Detail");
+/// assert!(pages[1].scene.items.is_empty());
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
@@ -18,6 +30,37 @@ pub struct PageScene {
 
 /// A page laid out on the cell grid: what [`raster`](crate::raster) paints,
 /// and what hit-testing and JSON read.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{Item, Options, Scene, Size, convert};
+///
+/// // `input` holds two boxes, "a" and "b", and an edge "e" from a to b.
+/// # let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+/// #   <mxCell id="a" value="API" vertex="1" parent="1">
+/// #     <mxGeometry width="80" height="40" as="geometry"/></mxCell>
+/// #   <mxCell id="b" value="DB" vertex="1" parent="1">
+/// #     <mxGeometry x="160" width="80" height="40" as="geometry"/></mxCell>
+/// #   <mxCell id="e" edge="1" parent="1" source="a" target="b">
+/// #     <mxGeometry relative="1" as="geometry"/></mxCell>
+/// # </root></mxGraphModel>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let scene = &pages[0].scene;
+/// assert_eq!(scene.schema, Scene::SCHEMA);
+/// assert_eq!(scene.size, Size::new(30, 3));
+/// let ids: Vec<&str> = scene.items.iter().map(Item::id).collect();
+/// assert_eq!(ids, ["a", "b", "e"]);
+/// assert!(scene.diagnostics.is_empty());
+///
+/// // With the `serde` feature, a Scene is what `drawtui --format json` writes.
+/// #[cfg(feature = "serde")]
+/// {
+///     let json = serde_json::to_value(scene).expect("a Scene serializes");
+///     assert_eq!(json["items"][2]["type"], "edge");
+/// }
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
@@ -40,6 +83,17 @@ impl Scene {
 }
 
 /// A width and height in cells.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::Size;
+///
+/// let terminal = Size::new(80, 24);
+/// let page = Size::new(30, 3);
+/// assert!(page.width <= terminal.width && page.height <= terminal.height);
+/// assert_eq!(Size::default(), Size::new(0, 0));
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
@@ -59,6 +113,16 @@ impl Size {
 }
 
 /// A cell position.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::Point;
+///
+/// let point = Point::new(3, 1);
+/// assert_eq!((point.x, point.y), (3, 1));
+/// assert_eq!(Point::default(), Point::new(0, 0));
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
@@ -78,6 +142,16 @@ impl Point {
 }
 
 /// A rectangle of cells, borders included.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::Rect;
+///
+/// // Columns 2 to 11 and rows 1 to 3.
+/// let rect = Rect::new(2, 1, 10, 3);
+/// assert_eq!((rect.x + rect.width, rect.y + rect.height), (12, 4));
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
@@ -106,6 +180,35 @@ impl Rect {
 }
 
 /// A diagram element in the Scene.
+///
+/// # Examples
+///
+/// Matching needs a wildcard arm, since later releases may add kinds:
+///
+/// ```
+/// use drawtui_core::{Item, Options, convert};
+///
+/// // `input` holds two boxes, "a" and "b", and an edge "e" from a to b.
+/// # let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+/// #   <mxCell id="a" value="API" vertex="1" parent="1">
+/// #     <mxGeometry width="80" height="40" as="geometry"/></mxCell>
+/// #   <mxCell id="b" value="DB" vertex="1" parent="1">
+/// #     <mxGeometry x="160" width="80" height="40" as="geometry"/></mxCell>
+/// #   <mxCell id="e" edge="1" parent="1" source="a" target="b">
+/// #     <mxGeometry relative="1" as="geometry"/></mxCell>
+/// # </root></mxGraphModel>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let mut summary = Vec::new();
+/// for item in &pages[0].scene.items {
+///     match item {
+///         Item::Node(node) => summary.push(format!("node {}", node.id)),
+///         Item::Edge(edge) => summary.push(format!("edge {}", edge.id)),
+///         _ => summary.push(format!("other {}", item.id())),
+///     }
+/// }
+/// assert_eq!(summary, ["node a", "node b", "edge e"]);
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(
     feature = "serde",
@@ -132,6 +235,31 @@ impl Item {
 }
 
 /// A vertex, drawn as a rectangle of cells.
+///
+/// # Examples
+///
+/// A rhombus in an `<object>` wrapper, with a link and a custom property:
+///
+/// ```
+/// use drawtui_core::{Item, NodeKind, Options, Rect, convert};
+///
+/// let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+///   <object id="d" label="Ok?" link="https://example.com" owner="ops">
+///     <mxCell style="shape=rhombus;" vertex="1" parent="1">
+///       <mxGeometry width="80" height="40" as="geometry"/>
+///     </mxCell>
+///   </object>
+/// </root></mxGraphModel>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let Item::Node(node) = &pages[0].scene.items[0] else { panic!("a node") };
+/// assert_eq!(node.id, "d");
+/// assert_eq!(node.kind, NodeKind::Rect);
+/// assert_eq!(node.source_shape, "rhombus");
+/// assert_eq!(node.rect, Rect::new(0, 0, 10, 3));
+/// assert_eq!(node.link.as_deref(), Some("https://example.com"));
+/// assert_eq!(node.properties, [("owner".to_owned(), "ops".to_owned())]);
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
@@ -158,6 +286,35 @@ pub struct Node {
 }
 
 /// How a node is drawn (Q5).
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{Item, NodeKind, Options, convert};
+///
+/// let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+///   <mxCell id="e" value="Ellipse" style="ellipse;" vertex="1" parent="1">
+///     <mxGeometry width="80" height="40" as="geometry"/>
+///   </mxCell>
+///   <mxCell id="s" value="Lane" style="swimlane;" vertex="1" parent="1">
+///     <mxGeometry x="160" width="160" height="120" as="geometry"/>
+///   </mxCell>
+/// </root></mxGraphModel>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let nodes: Vec<_> = pages[0]
+///     .scene
+///     .items
+///     .iter()
+///     .filter_map(|item| if let Item::Node(node) = item { Some(node) } else { None })
+///     .collect();
+/// // Ellipses become rounded rectangles.
+/// assert_eq!(nodes[0].kind, NodeKind::Rounded);
+/// match nodes[1].kind {
+///     NodeKind::Swimlane { header } => assert_eq!(header.y, nodes[1].rect.y),
+///     other => panic!("expected a swimlane, got {other:?}"),
+/// }
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(
     feature = "serde",
@@ -191,6 +348,30 @@ pub enum NodeKind {
 /// or path in a junction glyph, or stops one cell short for an arrowhead,
 /// which takes the cell before the end. A loose end carries its arrowhead
 /// itself.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{Item, Marker, Options, Point, convert};
+///
+/// // `input` holds two boxes, "a" and "b", and an edge "e" from a to b.
+/// # let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+/// #   <mxCell id="a" value="API" vertex="1" parent="1">
+/// #     <mxGeometry width="80" height="40" as="geometry"/></mxCell>
+/// #   <mxCell id="b" value="DB" vertex="1" parent="1">
+/// #     <mxGeometry x="160" width="80" height="40" as="geometry"/></mxCell>
+/// #   <mxCell id="e" edge="1" parent="1" source="a" target="b">
+/// #     <mxGeometry relative="1" as="geometry"/></mxCell>
+/// # </root></mxGraphModel>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let Item::Edge(edge) = &pages[0].scene.items[2] else { panic!("an edge") };
+/// assert_eq!(edge.source.as_deref(), Some("a"));
+/// assert_eq!(edge.target.as_deref(), Some("b"));
+/// // From the right border of a to the left border of b.
+/// assert_eq!(edge.path, [Point::new(9, 1), Point::new(20, 1)]);
+/// assert_eq!((edge.start, edge.end), (Marker::None, Marker::Arrow));
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
@@ -219,6 +400,25 @@ pub struct Edge {
 }
 
 /// The marker at one end of an edge.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{Item, Marker, Options, convert};
+///
+/// let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+///   <mxCell id="e" style="startArrow=diamond;endArrow=none;" edge="1" parent="1">
+///     <mxGeometry relative="1" as="geometry">
+///       <mxPoint x="0" y="0" as="sourcePoint"/><mxPoint x="160" y="0" as="targetPoint"/>
+///     </mxGeometry>
+///   </mxCell>
+/// </root></mxGraphModel>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let Item::Edge(edge) = &pages[0].scene.items[0] else { panic!("an edge") };
+/// // Every arrow type but `none` draws the one arrowhead.
+/// assert_eq!((edge.start, edge.end), (Marker::Arrow, Marker::None));
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(
     feature = "serde",
@@ -240,6 +440,30 @@ pub enum Marker {
 /// for the vertical alignment. A line wider than the rectangle, or lines
 /// beyond its height, are cut by [`raster`](crate::raster) with the glyph
 /// profile's truncation marker; the Scene keeps the full text.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{Align, Item, Options, convert};
+///
+/// // An HTML label: <b>API</b><br>v2
+/// let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+///   <mxCell id="a" value="&lt;b&gt;API&lt;/b&gt;&lt;br&gt;v2" style="html=1;" vertex="1" parent="1">
+///     <mxGeometry width="80" height="60" as="geometry"/>
+///   </mxCell>
+/// </root></mxGraphModel>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let Item::Node(node) = &pages[0].scene.items[0] else { panic!("a node") };
+/// let label = node.label.as_ref().expect("the box has a label");
+/// let lines: Vec<String> = label
+///     .lines
+///     .iter()
+///     .map(|line| line.iter().map(|span| span.text.as_str()).collect())
+///     .collect();
+/// assert_eq!(lines, ["API", "v2"]);
+/// assert_eq!(label.align, Align::Center);
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
@@ -254,6 +478,23 @@ pub struct Label {
 }
 
 /// Horizontal alignment of a label's lines.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{Align, Item, Options, convert};
+///
+/// let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+///   <mxCell id="a" value="Notes" style="align=left;" vertex="1" parent="1">
+///     <mxGeometry width="120" height="40" as="geometry"/>
+///   </mxCell>
+/// </root></mxGraphModel>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let Item::Node(node) = &pages[0].scene.items[0] else { panic!("a node") };
+/// assert_eq!(node.label.as_ref().map(|label| label.align), Some(Align::Left));
+/// assert_eq!(Align::default(), Align::Center);
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(
     feature = "serde",
@@ -272,6 +513,27 @@ pub enum Align {
 }
 
 /// A run of text with one style.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{Item, Modifiers, Options, SpanKind, convert};
+///
+/// // An HTML label: <b>API</b> v2
+/// let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+///   <mxCell id="a" value="&lt;b&gt;API&lt;/b&gt; v2" style="html=1;" vertex="1" parent="1">
+///     <mxGeometry width="80" height="40" as="geometry"/>
+///   </mxCell>
+/// </root></mxGraphModel>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let Item::Node(node) = &pages[0].scene.items[0] else { panic!("a node") };
+/// let spans = &node.label.as_ref().expect("a label").lines[0];
+/// assert_eq!(spans[0].text, "API");
+/// assert!(spans[0].style.modifiers.contains(Modifiers::BOLD));
+/// assert_eq!(spans[0].kind, SpanKind::Text);
+/// assert_eq!(spans[1].text, " v2");
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
@@ -286,6 +548,25 @@ pub struct Span {
 }
 
 /// What a span draws.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{Item, Options, SpanKind, convert};
+///
+/// // An HTML label: Title<hr>Body
+/// let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+///   <mxCell id="a" value="Title&lt;hr&gt;Body" style="html=1;" vertex="1" parent="1">
+///     <mxGeometry width="80" height="60" as="geometry"/>
+///   </mxCell>
+/// </root></mxGraphModel>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let Item::Node(node) = &pages[0].scene.items[0] else { panic!("a node") };
+/// let label = node.label.as_ref().expect("a label");
+/// let kinds: Vec<SpanKind> = label.lines.iter().map(|line| line[0].kind).collect();
+/// assert_eq!(kinds, [SpanKind::Text, SpanKind::Rule, SpanKind::Text]);
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(
     feature = "serde",
@@ -305,6 +586,26 @@ pub enum SpanKind {
 }
 
 /// How a span of text looks.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{Item, Modifiers, Options, convert};
+///
+/// // An HTML label: <i><a href="https://example.com/docs">docs</a></i>
+/// let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+///   <mxCell id="a" style="html=1;" vertex="1" parent="1"
+///     value="&lt;i&gt;&lt;a href=&quot;https://example.com/docs&quot;&gt;docs&lt;/a&gt;&lt;/i&gt;">
+///     <mxGeometry width="80" height="40" as="geometry"/>
+///   </mxCell>
+/// </root></mxGraphModel>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let Item::Node(node) = &pages[0].scene.items[0] else { panic!("a node") };
+/// let style = &node.label.as_ref().expect("a label").lines[0][0].style;
+/// assert!(style.modifiers.contains(Modifiers::ITALIC));
+/// assert_eq!(style.link.as_deref(), Some("https://example.com/docs"));
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
@@ -318,6 +619,32 @@ pub struct TextStyle {
 }
 
 /// How a border or edge line is drawn.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{Item, Options, Weight, convert};
+///
+/// let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+///   <mxCell id="a" value="A" style="strokeWidth=3;dashed=1;" vertex="1" parent="1">
+///     <mxGeometry width="80" height="40" as="geometry"/>
+///   </mxCell>
+///   <mxCell id="b" value="B" style="strokeColor=none;" vertex="1" parent="1">
+///     <mxGeometry x="160" width="80" height="40" as="geometry"/>
+///   </mxCell>
+/// </root></mxGraphModel>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let borders: Vec<_> = pages[0]
+///     .scene
+///     .items
+///     .iter()
+///     .filter_map(|item| if let Item::Node(node) = item { Some(node.border) } else { None })
+///     .collect();
+/// let heavy = borders[0].expect("a has a border");
+/// assert_eq!((heavy.weight, heavy.dashed), (Weight::Heavy, true));
+/// assert_eq!(borders[1], None);
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
@@ -331,6 +658,22 @@ pub struct Stroke {
 }
 
 /// Line thickness.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{Options, RasterOptions, convert, raster, write_text};
+///
+/// let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+///   <mxCell id="a" value="Heavy" style="strokeWidth=3;" vertex="1" parent="1">
+///     <mxGeometry width="80" height="40" as="geometry"/>
+///   </mxCell>
+/// </root></mxGraphModel>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let grid = raster(&pages[0].scene, &RasterOptions::default());
+/// assert_eq!(write_text(&grid), "┏━━━━━━━━┓\n┃ Heavy  ┃\n┗━━━━━━━━┛\n");
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(
     feature = "serde",
@@ -347,6 +690,28 @@ pub enum Weight {
 }
 
 /// A colour, kept exact until an exporter reduces it.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::Color;
+///
+/// // The colour to draw on a dark background, or None for the terminal's own.
+/// fn on_dark(color: Color) -> Option<(u8, u8, u8)> {
+///     match color {
+///         Color::Rgb(r, g, b) => Some((r, g, b)),
+///         Color::Adaptive { dark, .. } => Some(dark),
+///         _ => None,
+///     }
+/// }
+/// let pair = Color::Adaptive { light: (0, 0, 0), dark: (255, 255, 255) };
+/// assert_eq!(on_dark(pair), Some((255, 255, 255)));
+/// assert_eq!(on_dark(Color::Default), None);
+///
+/// // With the `serde` feature, colours are strings in JSON.
+/// #[cfg(feature = "serde")]
+/// assert_eq!(serde_json::to_value(Color::Rgb(255, 0, 0)).ok(), Some("#ff0000".into()));
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub enum Color {

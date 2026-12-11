@@ -370,7 +370,9 @@ drawtui/
   fuzz/                  cargo-fuzz targets
 ```
 
-CI runs fmt, clippy (native and wasm32), the tests on stable and the MSRV, a wasm32 build of core and ratatui, a 60-second fuzz run, and reports the gzipped Wasm sizes on each pull request. The sizes come from two probes built with the `wasm-size` profile: a library built alone for wasm32 produces no `.wasm` file, and one that nothing calls is stripped to nothing, so each probe exports a function. `tools/wasm-size` runs `convert` and `raster`; `tools/wasm-widget` also renders a scrolled `SceneView` and hit-tests every cell, which proves the widget links. At phase 5 the core is 168 KB gzipped, and the widget adds 3 KB.
+CI runs fmt, clippy (native and wasm32), the tests on stable and the MSRV, the docs with warnings denied, a build of each crate from its package with a check that the package carries its licences, a wasm32 build of core and ratatui, a 60-second fuzz run, and reports the gzipped Wasm sizes on each pull request. The sizes come from two probes built with the `wasm-size` profile: a library built alone for wasm32 produces no `.wasm` file, and one that nothing calls is stripped to nothing, so each probe exports a function. `tools/wasm-size` runs `convert` and `raster`; `tools/wasm-widget` also renders a scrolled `SceneView` and hit-tests every cell, which proves the widget links. At phase 5 the core is 168 KB gzipped, and the widget adds 3 KB.
+
+Each crate's folder holds `LICENSE-MIT`, and `drawtui-core`'s and `drawtui-png`'s also `LICENSE-APACHE`, as symlinks to the copies at the root, which `cargo package` follows; `drawtui-png` also packages `fonts/NOTICE` (Q17). Every crate shares the root README, whose links are absolute because crates.io resolves relative ones against the crate's folder. Test snapshots stay out of the packages: the tests read `corpus/`, which no package carries.
 
 Wasm rules:
 

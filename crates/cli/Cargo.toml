@@ -6,6 +6,12 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+readme.workspace = true
+keywords = ["diagram", "terminal", "tui", "viewer", "cli"]
+categories = ["command-line-utilities", "visualization"]
+# Snapshots stay in the repository: the tests read corpus/, which no
+# package carries.
+exclude = ["src/view/snapshots/"]
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }

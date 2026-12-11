@@ -7,6 +7,18 @@ use std::fmt;
 /// Anything short of this degrades with a [`Diagnostic`](crate::Diagnostic)
 /// instead: a page whose compressed content is corrupt, for example, is kept
 /// empty and reported.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{DecodeError, Options, convert};
+///
+/// let opts = Options::default();
+/// let err = convert(b"<html></html>", &opts).unwrap_err();
+/// assert_eq!(err, DecodeError::UnknownFormat);
+/// assert!(err.to_string().starts_with("not a draw.io file"));
+/// assert!(matches!(convert(b"<mxfile>", &opts), Err(DecodeError::InvalidXml { .. })));
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DecodeError {
@@ -53,6 +65,18 @@ impl fmt::Display for DecodeError {
 impl std::error::Error for DecodeError {}
 
 /// A size limit that fails the decode when exceeded.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{DecodeError, LimitKind, Limits, Options, convert};
+///
+/// let opts = Options::default().with_limits(Limits::default().with_max_pages(1));
+/// let input = br#"<mxfile><diagram name="A"/><diagram name="B"/></mxfile>"#;
+/// let err = convert(input, &opts).unwrap_err();
+/// assert_eq!(err, DecodeError::LimitExceeded { limit: LimitKind::Pages, max: 1 });
+/// assert_eq!(err.to_string(), "page count is over the limit of 1");
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum LimitKind {

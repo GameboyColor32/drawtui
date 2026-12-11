@@ -7,6 +7,12 @@ rust-version.workspace = true
 # MIT, plus draw.io's stylesheet in src/resolve/, which is Apache-2.0.
 license = "MIT AND Apache-2.0"
 repository.workspace = true
+readme.workspace = true
+keywords = ["diagram", "terminal", "tui", "ascii-art", "converter"]
+categories = ["visualization", "command-line-interface", "wasm"]
+# Snapshots stay in the repository: the tests read corpus/, which no
+# package carries.
+exclude = ["tests/snapshots/"]
 
 [features]
 # Serialize and Deserialize on the Scene, the Grid and the diagnostics: the
@@ -18,7 +24,7 @@ base64 = "0.23.1"
 miniz_oxide = "0.9.1"
 percent-encoding = "2.3.2"
 roxmltree = "0.21.2"
-serde = { version = "1.0.229", features = ["derive"], optional = true }
+serde = { version = "1.0.230", features = ["derive"], optional = true }
 unicode-segmentation = "1.13.3"
 unicode-width = "0.2.3"
 

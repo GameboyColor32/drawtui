@@ -52,9 +52,32 @@ jobs:
           key: ${{ matrix.toolchain }}
       - run: cargo test --workspace --locked
       - if: matrix.toolchain == 'stable'
-        run: cargo doc --workspace --no-deps --locked
+        run: cargo doc --workspace --no-deps --all-features --locked
         env:
           RUSTDOCFLAGS: -D warnings
+
+  package:
+    name: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      # Builds each crate from its .crate file, as crates.io will, against the
+      # other crates packaged alongside it. Cargo takes a registry crate it
+      # built before, at the same version, as unchanged, so the cached builds
+      # of our own crates go first, or the CLI would be checked against an
+      # older core.
+      - run: cargo clean -p drawtui-core -p drawtui-ratatui -p drawtui-png
+      - run: cargo package --workspace --exclude drawtui-wasm-size --exclude drawtui-wasm-widget --locked
+      # Each package carries its licences, and drawtui-png the font's notice (Q17).
+      - run: |
+          has() {
+            cargo package --list --locked -p "$1" | grep -qx "$2" || { echo "$1 does not package $2"; exit 1; }
+          }
+          for p in drawtui drawtui-core drawtui-ratatui drawtui-png; do has "$p" LICENSE-MIT; done
+          for p in drawtui-core drawtui-png; do has "$p" LICENSE-APACHE; done
+          has drawtui-png fonts/NOTICE
 
   wasm:
     name: wasm32 build and size

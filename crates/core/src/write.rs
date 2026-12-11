@@ -5,6 +5,18 @@ use std::fmt::Write as _;
 use crate::{Color, Grid, GridCell, Modifiers};
 
 /// How many colours the ANSI writer may use.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{AnsiColor, Color, ColorDepth};
+///
+/// let red = Color::Rgb(255, 0, 0);
+/// assert_eq!(ColorDepth::TrueColor.reduce(red), AnsiColor::Rgb(255, 0, 0));
+/// assert_eq!(ColorDepth::Ansi256.reduce(red), AnsiColor::Indexed(196));
+/// assert_eq!(ColorDepth::Ansi16.reduce(red), AnsiColor::Standard(9));
+/// assert_eq!(ColorDepth::None.reduce(red), AnsiColor::Default);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub enum ColorDepth {
@@ -47,6 +59,26 @@ impl ColorDepth {
 }
 
 /// A colour as a terminal shows it, from [`ColorDepth::reduce`].
+///
+/// # Examples
+///
+/// A writer of its own turns each variant into a terminal's colour code:
+///
+/// ```
+/// use drawtui_core::{AnsiColor, Color, ColorDepth};
+///
+/// fn foreground(color: AnsiColor) -> String {
+///     match color {
+///         AnsiColor::Standard(n) if n < 8 => format!("\x1b[{}m", 30 + n),
+///         AnsiColor::Standard(n) => format!("\x1b[{}m", 90 + n - 8),
+///         AnsiColor::Indexed(n) => format!("\x1b[38;5;{n}m"),
+///         AnsiColor::Rgb(r, g, b) => format!("\x1b[38;2;{r};{g};{b}m"),
+///         _ => "\x1b[39m".to_owned(), // the terminal's own colour
+///     }
+/// }
+/// let red = ColorDepth::Ansi256.reduce(Color::Rgb(255, 0, 0));
+/// assert_eq!(foreground(red), "\x1b[38;5;196m");
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum AnsiColor {
@@ -65,6 +97,18 @@ pub enum AnsiColor {
 
 /// The grid as plain text: one line per row, with no escape sequences and
 /// no trailing spaces.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{Grid, write_text};
+///
+/// let mut grid = Grid::new(4, 2);
+/// for (x, symbol) in [(0, "h"), (1, "i")] {
+///     grid.get_mut(x, 0).expect("inside the grid").symbol = symbol.into();
+/// }
+/// assert_eq!(write_text(&grid), "hi\n\n");
+/// ```
 #[must_use]
 pub fn write_text(grid: &Grid) -> String {
     let mut out = String::new();
@@ -83,6 +127,22 @@ pub fn write_text(grid: &Grid) -> String {
 /// The grid as text with ANSI SGR escape sequences for colours and
 /// modifiers, reduced to `depth`. Each line ends with its styles reset, so a
 /// background never bleeds past the drawing.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{Color, ColorDepth, Grid, Modifiers, write_ansi};
+///
+/// let mut grid = Grid::new(1, 1);
+/// let cell = grid.get_mut(0, 0).expect("inside the grid");
+/// cell.symbol = "X".into();
+/// cell.fg = Color::Rgb(255, 0, 0);
+/// cell.modifiers = Modifiers::BOLD;
+/// assert_eq!(write_ansi(&grid, ColorDepth::TrueColor), "\x1b[0;1;38;2;255;0;0mX\x1b[0m\n");
+/// assert_eq!(write_ansi(&grid, ColorDepth::Ansi16), "\x1b[0;1;91mX\x1b[0m\n");
+/// // With no colours, the modifiers stay.
+/// assert_eq!(write_ansi(&grid, ColorDepth::None), "\x1b[0;1mX\x1b[0m\n");
+/// ```
 #[must_use]
 pub fn write_ansi(grid: &Grid, depth: ColorDepth) -> String {
     let mut out = String::new();

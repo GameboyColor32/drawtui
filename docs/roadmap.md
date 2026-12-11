@@ -47,7 +47,7 @@ Each arrow is a dependency. The gate that closes each phase is listed under it b
 | 4. Connections | 3 | Complete diagrams, with lines and arrows routed around boxes | Done |
 | 5. Widget and viewer | 3 | `drawtui-ratatui` and `drawtui view FILE`, with scrolling and hit-testing | Done |
 | 6. JSON and PNG | 3 | `--format json` and `--format png` | Done |
-| 7. Release 0.1.0 | 4, 5, 6 | 0.1.0 on crates.io; repository public | Not started |
+| 7. Release 0.1.0 | 4, 5, 6 | 0.1.0 on crates.io; repository public | In progress |
 
 ## Phases
 
@@ -146,10 +146,10 @@ Gate: the JSON round-trips, and every corpus PNG is checked by eye.
 
 Public, documented and installable.
 
-- [ ] README: what it does, the fidelity contract, the draw.io disclaimer, screenshots
-- [ ] docs.rs documentation and an example for every public type
+- [x] README: what it does, the fidelity contract, the draw.io disclaimer, screenshots
+- [x] docs.rs documentation and an example for every public type
 - [ ] A local run on private real-world diagrams, never committed, and fixes for what it finds (Q19)
-- [ ] Each crate's package carries `LICENSE-MIT`, `drawtui-core`'s also `LICENSE-APACHE` for the bundled stylesheet, and `drawtui-png`'s the bundled font's licence and notice (Q17)
+- [x] Each crate's package carries `LICENSE-MIT`, `drawtui-core`'s also `LICENSE-APACHE` for the bundled stylesheet, and `drawtui-png`'s the bundled font's licence and notice (Q17)
 - [ ] Repository made public; crates published in dependency order (Q18)
 
 Gate: `cargo install drawtui` works on a clean machine.

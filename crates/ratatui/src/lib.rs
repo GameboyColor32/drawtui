@@ -68,6 +68,38 @@ mod tests;
 /// [`write_ansi`](drawtui_core::write_ansi) reduces them.
 /// [`Color::Default`](drawtui_core::Color::Default) leaves the colour already
 /// in the buffer, so the host's own colours show through.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{ColorDepth, Options, RasterOptions, convert, raster};
+/// use drawtui_ratatui::{SceneView, SceneViewState};
+/// use ratatui_core::buffer::Buffer;
+/// use ratatui_core::layout::Rect;
+/// use ratatui_core::style::{Color, Style};
+/// use ratatui_core::widgets::StatefulWidget;
+///
+/// # let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+/// #   <mxCell id="api" value="API" vertex="1" parent="1">
+/// #     <mxGeometry width="80" height="40" as="geometry"/>
+/// #   </mxCell>
+/// # </root></mxGraphModel>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let scene = &pages[0].scene;
+/// let grid = raster(scene, &RasterOptions::default());
+/// let view = SceneView::new(scene, &grid)
+///     .with_color_depth(ColorDepth::Ansi256)
+///     .with_style(Style::new().bg(Color::Black));
+///
+/// let area = Rect::new(0, 0, 20, 5);
+/// let mut buf = Buffer::empty(area);
+/// view.render(area, &mut buf, &mut SceneViewState::default());
+/// assert_eq!(buf[(0, 0)].symbol(), "┌");
+/// // Past the drawing's 10 by 3 cells, the area has only the base style.
+/// assert_eq!(buf[(19, 4)].symbol(), " ");
+/// assert_eq!(buf[(19, 4)].bg, Color::Black);
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, Copy)]
 #[must_use]
 #[non_exhaustive]
@@ -174,6 +206,40 @@ impl StatefulWidget for SceneView<'_> {
 /// Scrolling stops at the edges of the drawing, as of the last render: the
 /// furthest offset shows the Grid's last column and row at the area's right
 /// and bottom edges. Render once before scrolling.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{Options, RasterOptions, convert, raster};
+/// use drawtui_ratatui::{SceneView, SceneViewState};
+/// use ratatui_core::buffer::Buffer;
+/// use ratatui_core::layout::{Position, Rect};
+/// use ratatui_core::widgets::StatefulWidget;
+///
+/// # let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+/// #   <mxCell id="api" value="API" vertex="1" parent="1">
+/// #     <mxGeometry width="80" height="40" as="geometry"/>
+/// #   </mxCell>
+/// # </root></mxGraphModel>"#;
+/// # let pages = convert(input, &Options::default())?;
+/// # let scene = &pages[0].scene;
+/// let grid = raster(scene, &RasterOptions::default());
+/// assert_eq!((grid.width, grid.height), (10, 3));
+///
+/// // An 8 by 2 view of a 10 by 3 drawing scrolls 2 columns and 1 row.
+/// let view = SceneView::new(scene, &grid);
+/// let mut state = SceneViewState::default();
+/// let area = Rect::new(0, 0, 8, 2);
+/// view.render(area, &mut Buffer::empty(area), &mut state);
+/// assert_eq!(state.max_offset(), Position::new(2, 1));
+///
+/// state.scroll_right(100);
+/// state.scroll_down(100);
+/// assert_eq!(state.offset(), Position::new(2, 1));
+/// // The view's top-left cell now shows that cell of the Grid.
+/// assert_eq!(state.cell_at(Position::new(0, 0)), Some(Position::new(2, 1)));
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub struct SceneViewState {

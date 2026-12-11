@@ -6,6 +6,25 @@ use std::fmt;
 ///
 /// Only undecodable input fails; everything else degrades and is reported
 /// here.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{DiagnosticCode, Options, Severity, convert};
+///
+/// let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+///   <mxCell id="d" value="Ok?" style="shape=rhombus;" vertex="1" parent="1">
+///     <mxGeometry width="80" height="80" as="geometry"/>
+///   </mxCell>
+/// </root></mxGraphModel>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let diagnostic = &pages[0].scene.diagnostics[0];
+/// assert_eq!(diagnostic.severity, Severity::Warning);
+/// assert_eq!(diagnostic.code, DiagnosticCode::ShapeFallback);
+/// assert_eq!(diagnostic.cell_id.as_deref(), Some("d"));
+/// assert!(diagnostic.to_string().starts_with("warning[shape-fallback] cell d: "));
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
@@ -47,6 +66,18 @@ impl fmt::Display for Diagnostic {
 }
 
 /// How much the output differs from the diagram.
+///
+/// # Examples
+///
+/// Errors sort after warnings, so `max` gives the worst:
+///
+/// ```
+/// use drawtui_core::Severity;
+///
+/// let worst = [Severity::Warning, Severity::Error, Severity::Warning].into_iter().max();
+/// assert_eq!(worst, Some(Severity::Error));
+/// assert_eq!(Severity::Warning.to_string(), "warning");
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(
     feature = "serde",
@@ -82,6 +113,15 @@ impl fmt::Display for Severity {
 
 /// A stable diagnostic code. The kebab-case names never change once
 /// released.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::DiagnosticCode;
+///
+/// assert_eq!(DiagnosticCode::ShapeFallback.as_str(), "shape-fallback");
+/// assert_eq!(DiagnosticCode::EdgeUnrouted.to_string(), "edge-unrouted");
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(
     feature = "serde",

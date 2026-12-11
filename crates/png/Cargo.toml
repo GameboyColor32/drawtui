@@ -7,6 +7,12 @@ rust-version.workspace = true
 # MIT, plus the Droid Sans Mono font in fonts/, which is Apache-2.0.
 license = "MIT AND Apache-2.0"
 repository.workspace = true
+readme.workspace = true
+keywords = ["diagram", "png", "terminal", "image", "font"]
+categories = ["visualization", "multimedia::images"]
+# Snapshots stay in the repository: the tests read corpus/, which no
+# package carries.
+exclude = ["tests/snapshots/"]
 
 [dependencies]
 ab_glyph = "0.2.33"
