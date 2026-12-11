@@ -35,6 +35,13 @@
 //! # Ok::<(), drawtui_core::DecodeError>(())
 //! ```
 //!
+//! With the `serde` feature, the Scene, the Grid and the diagnostics
+//! implement `Serialize` and `Deserialize`, in a JSON shape meant for any
+//! language: colours are `"default"`, `"#rrggbb"` or
+//! `{"light": "#rrggbb", "dark": "#rrggbb"}`, other enums are kebab-case
+//! names, and an [`Item`] or a [`NodeKind`] is an object with a `"type"`.
+//! [`Scene::schema`] changes whenever the shape breaks.
+//!
 //! Not made or endorsed by draw.io Ltd.
 
 mod decode;
@@ -42,6 +49,8 @@ mod diagnostic;
 mod dump;
 mod error;
 mod grid;
+#[cfg(feature = "serde")]
+mod json;
 mod layout;
 mod options;
 mod parse;

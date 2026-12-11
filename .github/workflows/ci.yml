@@ -66,6 +66,7 @@ jobs:
           rustup default stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo build -p drawtui-core -p drawtui-ratatui --target wasm32-unknown-unknown --locked
+      - run: cargo build -p drawtui-core --features serde --target wasm32-unknown-unknown --locked
       # Linking proves more than building: the probes export functions that
       # run the core, and the core plus the widget, so nothing is stripped.
       - run: cargo build -p drawtui-wasm-size -p drawtui-wasm-widget --profile wasm-size --target wasm32-unknown-unknown --locked

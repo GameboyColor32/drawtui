@@ -157,7 +157,7 @@ Edges route in document order, those ending on another edge last, with fixed tie
 
 ## Data model and public API
 
-The public surface is two functions, `convert` and `raster`, plus the `Scene` and `Grid` types and their options (Q11). `Model` and `Document` stay internal, each in its own module, so a later release can open them without redesign. Every public struct and enum is `#[non_exhaustive]`, so fields, variants and settings can be added without breaking users; options are built from `Default` plus setters. Public types derive `serde` behind a `serde` feature and use `Vec` rather than maps, so order is stable.
+The public surface is two functions, `convert` and `raster`, plus the `Scene` and `Grid` types and their options (Q11). `Model` and `Document` stay internal, each in its own module, so a later release can open them without redesign. Every public struct and enum is `#[non_exhaustive]`, so fields, variants and settings can be added without breaking users; options are built from `Default` plus setters. The Scene, the Grid and the diagnostics derive `serde` behind a `serde` feature, in the shape [JSON](#json) describes, and use `Vec` rather than maps, so order is stable.
 
 One function sits outside that promise: `dump`, `#[doc(hidden)]`, returns the parsed cells as text for `drawtui dump`. It returns text rather than `Document`, so the CLI can list what was parsed while `Document` stays internal, and its format may change in any release. `dump_model` does the same for the Model, for `drawtui dump --model`.
 
@@ -276,12 +276,31 @@ v1 has five ways out of the core, plus the CLI.
 | --- | --- | --- | --- |
 | Text writer | Grid | Plain string with no escapes; also what snapshot tests compare | `drawtui-core` |
 | ANSI writer | Grid | String with SGR colour codes, reduced to truecolor, 256, 16 or no colours | `drawtui-core` |
-| JSON | Scene | The Scene through `serde_json`, for any language | `drawtui-core`, `serde` feature |
+| JSON | Scene | The Scene through `serde`, for any language | `drawtui-core`, `serde` feature; the CLI writes it with `serde_json` |
 | ratatui widget | Grid, Scene | `SceneView`, a `StatefulWidget` that scrolls the Grid on both axes; `item_at(state, position)` returns the Scene item under a cell | `drawtui-ratatui` |
 | PNG | Grid | The grid drawn with a bundled monospace font; box, block and braille glyphs drawn as shapes so lines always join | `drawtui-png` |
 | CLI | all of the above | `drawtui FILE [--page N\|all] [--max-width N] [--fit compress\|scale] [--glyphs ascii\|unicode\|latin1box] [--theme dark\|light] [--color auto\|always\|never] [--format ansi\|text\|json\|png] [--diagnostics]` prints; `drawtui view FILE [--page N]` takes the same drawing options and opens a scrolling viewer (Q7) | `drawtui` binary |
 
 The CLI detects colour support from whether stdout is a terminal, `NO_COLOR` (no colour, styles kept), `COLORTERM` (`truecolor` or `24bit`) and `TERM` (`dumb` for none, `*256color*` for 256 colours, else 16); `--color` overrides the detection, and `--format text` drops escapes entirely. It exits with 0 on success, 1 when a file cannot be read or decoded, and 2 on a usage error such as a page that does not exist.
+
+### JSON
+
+`drawtui FILE --format json` writes a JSON array of the chosen pages, even for one, each `{"name": ..., "scene": ...}`. The Scene is the layout's, so `--max-width` and `--fit` change it, while glyphs, theme and colour apply only when rastering and do not. Each Scene carries its own diagnostics; stderr still counts them.
+
+The shape follows the Rust types, field names included, except where the derived shape would be awkward outside Rust:
+
+| Rust | JSON |
+| --- | --- |
+| `Color` | `"default"`; `"#rrggbb"`, written lowercase and read in either case; `{"light": "#rrggbb", "dark": "#rrggbb"}` for `Adaptive` |
+| `Item`, `NodeKind` | An object with a `"type"`: `{"type": "node", "id": ...}`, `{"type": "image-placeholder"}`, `{"type": "swimlane", "header": {...}}` |
+| `Marker`, `Align`, `SpanKind`, `Weight`, `Severity`, `DiagnosticCode` | Kebab-case names, such as `"arrow"`, `"center"`, `"heavy"` and `"edge-unrouted"`; diagnostic codes as the CLI prints them |
+| `Modifiers` | A list of names, in the order `"bold"`, `"italic"`, `"underline"`, `"strikethrough"` |
+| `Node::properties` | `[{"key": ..., "value": ...}]`, in document order |
+| `Option` | `null`; every field is always present |
+
+`Color::Default` is a string rather than `null` because a fill or border can be `Some(Color::Default)`, the terminal's own colour, which is not the same as no fill. Reading refuses a malformed colour or an unknown modifier, ignores unknown fields, and does not check `schema`. A test in `crates/core/src/json.rs` writes the whole shape out, so a change to it shows in review and comes with a `Scene::SCHEMA` bump.
+
+The Grid serializes the same way, though the CLI never writes it. The options, `DecodeError`, `ColorDepth` and `AnsiColor` do not derive `serde`: they are settings and helpers, not output, and deriving it later breaks nothing.
 
 ### The widget
 
@@ -316,10 +335,10 @@ One Cargo workspace of four crates, so heavy dependencies never reach the core (
 
 | Crate | Kind | Depends on | Builds for wasm32 |
 | --- | --- | --- | --- |
-| `drawtui-core` | library | `roxmltree`, `miniz_oxide`, `base64`, `percent-encoding`, `unicode-width`, `unicode-segmentation`; optional `serde`, `serde_json` | Yes, checked in CI |
+| `drawtui-core` | library | `roxmltree`, `miniz_oxide`, `base64`, `percent-encoding`, `unicode-width`, `unicode-segmentation`; optional `serde` | Yes, with and without `serde`, checked in CI |
 | `drawtui-ratatui` | library | core, `ratatui-core` | Yes, checked in CI |
 | `drawtui-png` | library | core, a font rasteriser (`ab_glyph` or `fontdue`), `png`, a bundled monospace font under MIT or Apache-2.0 (Q17) | Not required |
-| `drawtui` | binary | core, png, `clap`; for `view`, the widget crate, `ratatui` and `crossterm` | No |
+| `drawtui` | binary | core with `serde`, png, `clap`, `serde_json`; for `view`, the widget crate, `ratatui` and `crossterm` | No |
 
 ```
 drawtui/
