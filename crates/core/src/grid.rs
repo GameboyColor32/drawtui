@@ -8,6 +8,18 @@ use crate::Color;
 ///
 /// Exporters that only need what each cell shows read this: the text and
 /// ANSI writers, PNG, and the widget's painting.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::Grid;
+///
+/// let mut grid = Grid::new(3, 2);
+/// grid.get_mut(2, 1).expect("inside the grid").symbol = "x".into();
+/// // Row-major: column 2 of row 1 is at index 1 * 3 + 2.
+/// assert_eq!(grid.cells[5].symbol, "x");
+/// assert!(grid.get(3, 0).is_none());
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
@@ -55,6 +67,28 @@ impl Grid {
 }
 
 /// What one cell shows, and which Scene item painted it.
+///
+/// # Examples
+///
+/// The owner leads from a cell back to the diagram element:
+///
+/// ```
+/// use drawtui_core::{Options, RasterOptions, convert, raster};
+///
+/// let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+///   <mxCell id="api" value="API" vertex="1" parent="1">
+///     <mxGeometry width="80" height="40" as="geometry"/>
+///   </mxCell>
+/// </root></mxGraphModel>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let scene = &pages[0].scene;
+/// let grid = raster(scene, &RasterOptions::default());
+/// let corner = grid.get(0, 0).expect("inside the grid");
+/// assert_eq!(corner.symbol, "┌");
+/// let owner = corner.owner.expect("the box painted it");
+/// assert_eq!(scene.items[owner as usize].id(), "api");
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
@@ -89,6 +123,18 @@ impl Default for GridCell {
 ///
 /// The bits match draw.io's `fontStyle`: 1 bold, 2 italic, 4 underline,
 /// 8 strikethrough.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::Modifiers;
+///
+/// let style = Modifiers::BOLD | Modifiers::UNDERLINE;
+/// assert!(style.contains(Modifiers::BOLD));
+/// assert!(!style.contains(Modifiers::ITALIC));
+/// assert_eq!(style.difference(Modifiers::BOLD), Modifiers::UNDERLINE);
+/// assert!(Modifiers::default().is_empty());
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub struct Modifiers(u8);

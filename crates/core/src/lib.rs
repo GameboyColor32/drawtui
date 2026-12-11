@@ -80,6 +80,21 @@ pub use write::{AnsiColor, ColorDepth, write_ansi, write_text};
 ///
 /// [`DecodeError`] when the input is not a draw.io file, or breaks a size
 /// limit in `opts.limits`.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{DecodeError, Options, convert};
+///
+/// let input = br#"<mxfile><diagram name="Overview"/><diagram name="Detail"/></mxfile>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let names: Vec<&str> = pages.iter().map(|page| page.name.as_str()).collect();
+/// assert_eq!(names, ["Overview", "Detail"]);
+///
+/// let html = convert(b"<html></html>", &Options::default());
+/// assert_eq!(html, Err(DecodeError::UnknownFormat));
+/// # Ok::<(), DecodeError>(())
+/// ```
 pub fn convert(input: &[u8], opts: &Options) -> Result<Vec<PageScene>, DecodeError> {
     let file = decode::decode(input, &opts.limits)?;
     let count = file.pages.len();
@@ -160,6 +175,24 @@ pub fn dump_model(input: &[u8], opts: &Options) -> Result<String, DecodeError> {
 
 /// Paints a [`Scene`] into a [`Grid`]: one glyph, colour pair and owner per
 /// cell, in the glyph profile and for the theme `opts` give.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{GlyphProfile, Options, RasterOptions, convert, raster, write_text};
+///
+/// let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+///   <mxCell id="a" value="API" vertex="1" parent="1">
+///     <mxGeometry width="80" height="40" as="geometry"/>
+///   </mxCell>
+/// </root></mxGraphModel>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let scene = &pages[0].scene;
+/// let grid = raster(scene, &RasterOptions::default().with_glyphs(GlyphProfile::Ascii));
+/// assert_eq!((grid.width, grid.height), (scene.size.width, scene.size.height));
+/// assert_eq!(write_text(&grid), "+--------+\n|  API   |\n+--------+\n");
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[must_use]
 pub fn raster(scene: &Scene, opts: &RasterOptions) -> Grid {
     raster::raster(scene, opts)

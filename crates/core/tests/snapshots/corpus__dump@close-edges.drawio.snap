@@ -1,0 +1,31 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/close-edges.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "close-edges")
+  model: grid="1" gridSize="10"
+  cell "0"
+  cell "1" parent "0"
+  cell "legend" parent "1" vertex
+    value: "Legend"
+    style: rounded=0; whiteSpace=wrap; html=1; container=1; verticalAlign=top
+    geometry: x 40, y 40, width 240, height 200
+  cell "near-left" parent "legend" vertex
+    value: "3 px in"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 3, y 60, width 100, height 40
+  cell "near-bottom" parent "legend" vertex
+    value: "4 px up"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 120, y 156, width 100, height 40
+  cell "lane" parent "1" vertex
+    value: "Lane"
+    style: swimlane; whiteSpace=wrap; html=1; startSize=30
+    geometry: x 320, y 40, width 200, height 200
+  cell "under-header" parent "lane" vertex
+    value: "2 px under"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 40, y 32, width 120, height 40

@@ -1,0 +1,25 @@
+<mxfile host="drawtui">
+  <diagram name="Page-1" id="swimlane-headers">
+    <mxGraphModel grid="1" gridSize="10">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="api" value="API" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="260" y="40" width="120" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="outer" value="Outer lane" style="swimlane;whiteSpace=wrap;html=1;startSize=30;" vertex="1" parent="1">
+          <mxGeometry x="40" y="180" width="400" height="260" as="geometry"/>
+        </mxCell>
+        <mxCell id="inner" value="Inner lane, title on the left" style="swimlane;whiteSpace=wrap;html=1;startSize=30;align=left;spacingLeft=4;" vertex="1" parent="outer">
+          <mxGeometry x="20" y="50" width="360" height="190" as="geometry"/>
+        </mxCell>
+        <mxCell id="tool" value="Tool" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="inner">
+          <mxGeometry x="200" y="70" width="120" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="calls" value="calls" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="tool" target="api">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

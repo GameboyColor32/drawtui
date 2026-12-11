@@ -6,7 +6,7 @@ use unicode_width::UnicodeWidthStr;
 
 use super::color;
 use crate::resolve::model::{self, TextLine};
-use crate::{Span, SpanKind, TextStyle};
+use crate::{Align, Label, Rect, Span, SpanKind, TextStyle};
 
 /// The display width of `text` in cells.
 pub(crate) fn width(text: &str) -> usize {
@@ -85,6 +85,85 @@ fn push_text(out: &mut Vec<Span>, text: &str, style: &TextStyle) {
             kind: SpanKind::Text,
         }),
     }
+}
+
+/// The widths of the truncation markers raster may end a cut line with:
+/// `…` in the Unicode profile, `...` in the others.
+const MARKER_WIDTHS: [usize; 2] = [1, 3];
+
+/// The cells a label's painted text covers, as one rectangle: every row it
+/// paints, from the leftmost line's first cell to the rightmost line's last.
+/// It follows `paint_label` in `raster`: each line aligned in the label's
+/// width, a rule across all of it, and a cut line as its graphemes that fit
+/// plus a truncation marker, in any profile. `None` when nothing would be
+/// painted.
+pub(crate) fn painted_bounds(label: &Label) -> Option<Rect> {
+    let rect = label.rect;
+    let room = usize::from(rect.width);
+    let shown = label.lines.len().min(usize::from(rect.height));
+    let aligned = |content: usize| {
+        let offset = match label.align {
+            Align::Left => 0,
+            Align::Right => room - content,
+            _ => (room - content) / 2,
+        };
+        (offset, offset + content)
+    };
+    let (mut x0, mut x1) = (room, 0);
+    let mut cover = |(lo, hi): (usize, usize)| {
+        if hi > lo {
+            x0 = x0.min(lo);
+            x1 = x1.max(hi);
+        }
+    };
+    for (row, line) in label.lines.iter().take(shown).enumerate() {
+        let more_below = row + 1 == shown && label.lines.len() > shown;
+        let width = line_width(line);
+        if line.iter().any(|span| span.kind == SpanKind::Rule) {
+            cover((0, room));
+        } else if more_below || width > room {
+            for marker in MARKER_WIDTHS {
+                let text = fitted_width(line, room.saturating_sub(marker));
+                cover(aligned(text + marker.min(room)));
+            }
+        } else {
+            cover(aligned(width));
+        }
+    }
+    if x1 <= x0 {
+        return None;
+    }
+    let cells = |n: usize| u16::try_from(n).unwrap_or(u16::MAX);
+    Some(Rect::new(
+        rect.x.saturating_add(cells(x0)),
+        rect.y,
+        cells(x1 - x0),
+        cells(shown),
+    ))
+}
+
+/// The cells of `line` that fit in `room`, as `paint_label` in `raster`
+/// fills them: whole graphemes and separators from the start, stopping at
+/// the first that does not fit.
+fn fitted_width(line: &[Span], room: usize) -> usize {
+    let mut used = 0;
+    for span in line {
+        if span.kind == SpanKind::Separator {
+            if used + 1 > room {
+                return used;
+            }
+            used += 1;
+            continue;
+        }
+        for grapheme in span.text.graphemes(true) {
+            let width = grapheme_width(grapheme);
+            if used + width > room {
+                return used;
+            }
+            used += width;
+        }
+    }
+    used
 }
 
 /// The width of a line.

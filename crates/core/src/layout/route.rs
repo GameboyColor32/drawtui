@@ -5,8 +5,12 @@
 //! steps to a neighbouring cell. Each step costs 1, plus [`BEND`] for a turn,
 //! [`CROSS`] for crossing another edge, [`SHARE`] for running along one,
 //! [`BORDER`] for crossing the border of a container an end sits in, and
-//! [`NEAR`] for running next to a box, so lines keep to the middle of a gap.
-//! Boxes and labels block, except the inside of those containers.
+//! [`NEAR`] for running next to a box, so lines keep to the middle of a gap,
+//! except between two waypoints, where the author has put the line.
+//! Boxes and the text of labels block, except the inside of those
+//! containers. A swimlane's header counts as its border: a route crossing
+//! it beside its title pays [`BORDER`] once, for its outer edge, as for a
+//! wall, and one running along it pays for every cell.
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BinaryHeap, HashMap};
@@ -92,13 +96,32 @@ pub(crate) struct Area {
     /// The line between a swimlane's header and its body, which is crossed
     /// like a border.
     pub(crate) separator: Option<Bounds>,
+    /// A swimlane's header, its title row and separator included, which is
+    /// crossed like a border too.
+    pub(crate) header: Option<Bounds>,
     /// The nearest enclosing node, by draw.io's tree.
     pub(crate) parent: Option<u32>,
 }
 
 impl Area {
     fn on_border(&self, x: u32, y: u32) -> bool {
-        self.bounds.on_edge(x, y) || self.separator.is_some_and(|s| s.contains(x, y))
+        self.bounds.on_edge(x, y)
+            || self.separator.is_some_and(|s| s.contains(x, y))
+            || self.header.is_some_and(|h| h.contains(x, y))
+    }
+
+    /// Whether a step `dir` into `(x, y)` goes across the header, toward or
+    /// away from the body, inside the lane's outer edge.
+    fn across_header(&self, x: u32, y: u32, dir: Dir) -> bool {
+        let Some(header) = self.header else {
+            return false;
+        };
+        if !header.contains(x, y) || self.bounds.on_edge(x, y) {
+            return false;
+        }
+        // A header as wide as its lane is on top, so crossing it is vertical.
+        let on_top = header.x1 - header.x0 == self.bounds.x1 - self.bounds.x0;
+        on_top != dir.horizontal()
     }
 }
 
@@ -108,8 +131,11 @@ pub(crate) struct Obstacles {
     height: u32,
     /// The topmost node covering each cell, plus one; 0 for none.
     top: Vec<u32>,
-    /// Whether a node label covers each cell.
+    /// Whether a node label's text covers each cell.
     label: Vec<bool>,
+    /// Whether each cell is in a node label's rectangle, text or not, where
+    /// no edge label goes.
+    reserved: Vec<bool>,
     /// The lines of the edges routed so far through each cell.
     lines: Vec<u8>,
     areas: Vec<Area>,
@@ -125,6 +151,7 @@ impl Obstacles {
             height,
             top: vec![0; cells],
             label: vec![false; cells],
+            reserved: vec![false; cells],
             lines: vec![0; cells],
             areas: Vec::new(),
             container: Vec::new(),
@@ -140,7 +167,8 @@ impl Obstacles {
     }
 
     /// Adds a node, in paint order, and returns its index. A `solid` node
-    /// covers its whole rectangle; a borderless, unfilled one only its label.
+    /// covers its whole rectangle; a borderless, unfilled one only its
+    /// label's text, `label`.
     pub(crate) fn add(&mut self, area: Area, solid: bool, label: Option<Bounds>) -> u32 {
         let index = u32::try_from(self.areas.len()).unwrap_or(u32::MAX);
         if solid {
@@ -168,6 +196,19 @@ impl Obstacles {
         let x0 = bounds.x0;
         (bounds.y0..y1)
             .flat_map(move |y| (x0..x1).map(move |x| y as usize * width as usize + x as usize))
+    }
+
+    /// Keeps edge labels out of `bounds`: a node label's rectangle, beyond
+    /// its text.
+    pub(crate) fn reserve(&mut self, bounds: Bounds) {
+        for cell in self.cells_in(bounds) {
+            self.reserved[cell] = true;
+        }
+    }
+
+    /// Whether an edge label must keep out of `cell`.
+    pub(crate) fn reserved(&self, cell: Cell) -> bool {
+        self.reserved[cell]
     }
 
     pub(crate) fn cell(&self, x: u32, y: u32) -> Option<Cell> {
@@ -252,6 +293,27 @@ impl Obstacles {
                 .is_some_and(|n| self.cost(n, open).is_none_or(|c| c >= BORDER))
         });
         Some(cost + if near { NEAR } else { 0 })
+    }
+
+    /// The extra cost of a step `dir` into `cell`: [`cost_near`](Self::cost_near),
+    /// or [`cost`](Self::cost) without `near`, less [`BORDER`] for a step
+    /// across an open swimlane's header, so that crossing a header costs its
+    /// outer edge only.
+    fn step_cost(&self, cell: Cell, dir: Dir, open: &[u32], near: bool) -> Option<u32> {
+        let cost = if near {
+            self.cost_near(cell, open)?
+        } else {
+            self.cost(cell, open)?
+        };
+        let (x, y) = self.xy(cell);
+        let across = self.top[cell]
+            .checked_sub(1)
+            .is_some_and(|node| self.areas[node as usize].across_header(x, y, dir));
+        Some(if across {
+            cost.saturating_sub(BORDER)
+        } else {
+            cost
+        })
     }
 
     /// Whether a routed line passes through `cell`.
@@ -375,7 +437,10 @@ impl GridRouter {
             .iter()
             .map(|&via| vec![(via, 0)])
             .chain(std::iter::once(request.goals.clone()));
-        for goals in legs {
+        for (leg, goals) in legs.enumerate() {
+            // From one waypoint to the next, the line goes where the author
+            // put it, not to the middle of a gap.
+            let near = leg == 0 || leg >= request.via.len();
             // A via cell the route already stands on needs no leg.
             if let [(here, _, _)] = starts[..]
                 && goals.iter().any(|&(goal, _)| goal == here)
@@ -384,30 +449,53 @@ impl GridRouter {
                 continue;
             }
             let goals: BTreeMap<Cell, u32> = goals.into_iter().collect();
-            let (leg, dir) = search(
+            let (cells, dir) = search(
                 obstacles,
                 &starts,
                 &goals,
                 &request.open,
+                near,
                 steps,
                 request.max_steps,
             )?;
             let skip = usize::from(!path.is_empty());
-            path.extend(leg.iter().skip(skip));
+            path.extend(cells.iter().skip(skip));
             starts = vec![(*path.last()?, dir, 0)];
         }
+        cut_loops(&mut path);
         Some(path)
     }
 }
 
+/// Cuts every loop out of `path`: where it comes back to a cell it passed,
+/// the cells between the two visits go, so the line never crosses itself.
+/// Legs through waypoints can loop when one arrives at a waypoint from the
+/// side the next must leave by.
+fn cut_loops(path: &mut Vec<Cell>) {
+    let mut seen: HashMap<Cell, usize> = HashMap::new();
+    let mut kept: Vec<Cell> = Vec::with_capacity(path.len());
+    for &cell in path.iter() {
+        if let Some(&at) = seen.get(&cell) {
+            for gone in kept.drain(at + 1..) {
+                seen.remove(&gone);
+            }
+        } else {
+            seen.insert(cell, kept.len());
+            kept.push(cell);
+        }
+    }
+    *path = kept;
+}
+
 /// One leg of A*: the cheapest path from any start to any goal, and the
 /// direction it arrives in. Goal cells may be entered even when blocked,
-/// but are never passed through.
+/// but are never passed through. `near` adds [`NEAR`] next to boxes.
 fn search(
     obstacles: &Obstacles,
     starts: &[(Cell, Option<Dir>, u32)],
     goals: &BTreeMap<Cell, u32>,
     open: &[u32],
+    near: bool,
     steps: &mut u32,
     max_steps: u32,
 ) -> Option<(Vec<Cell>, Option<Dir>)> {
@@ -468,7 +556,7 @@ fn search(
             };
             let extra = match goals.get(&next) {
                 Some(&cost) => cost,
-                None => match obstacles.cost_near(next, open) {
+                None => match obstacles.step_cost(next, next_dir, open, near) {
                     Some(cost) => cost + obstacles.line_cost(next, next_dir),
                     None => continue,
                 },
@@ -492,6 +580,8 @@ fn search(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
 
     fn bounds(x0: u32, y0: u32, x1: u32, y1: u32) -> Bounds {
@@ -502,6 +592,7 @@ mod tests {
         Area {
             bounds: b,
             separator: None,
+            header: None,
             parent: None,
         }
     }
@@ -591,6 +682,100 @@ mod tests {
         let mut req = request(&obstacles, (0, 0), (49, 0));
         req.max_steps = 100;
         assert!(GridRouter::default().route(&req, &obstacles).is_none());
+    }
+
+    /// A 12 by 10 lane at (2, 2) with a 3-row header on top, its title
+    /// `title` on the left of the header's middle row.
+    fn lane_with_header(title: bool) -> (Obstacles, u32) {
+        let mut obstacles = Obstacles::new(16, 14);
+        let lane = obstacles.add(
+            Area {
+                separator: Some(bounds(2, 4, 14, 5)),
+                header: Some(bounds(2, 2, 14, 5)),
+                ..area(bounds(2, 2, 14, 12))
+            },
+            true,
+            title.then(|| bounds(3, 3, 7, 4)),
+        );
+        (obstacles, lane)
+    }
+
+    #[test]
+    fn a_route_crosses_a_header_beside_its_title_as_it_would_a_wall() {
+        let (obstacles, lane) = lane_with_header(true);
+        // From the body straight up, past the title on the left, rather
+        // than out through a side wall.
+        let mut req = request(&obstacles, (10, 8), (10, 0));
+        req.open = vec![lane];
+        let path = GridRouter::default()
+            .route(&req, &obstacles)
+            .expect("a route");
+        let cells = xy(&obstacles, &path);
+        assert!(cells.iter().all(|&(x, _)| x == 10), "{cells:?}");
+    }
+
+    #[test]
+    fn a_route_does_not_run_along_a_header() {
+        let (obstacles, lane) = lane_with_header(false);
+        // To beyond the right wall, level with the header's middle row:
+        // along that row would be short, but costs a border per cell, so the
+        // route leaves through the wall beside the body instead.
+        let mut req = request(&obstacles, (4, 8), (15, 3));
+        req.open = vec![lane];
+        let path = GridRouter::default()
+            .route(&req, &obstacles)
+            .expect("a route");
+        let cells = xy(&obstacles, &path);
+        assert!(
+            cells
+                .iter()
+                .all(|&(x, y)| !((3..13).contains(&x) && (3..5).contains(&y))),
+            "{cells:?}"
+        );
+    }
+
+    #[test]
+    fn a_route_between_waypoints_in_line_keeps_to_their_line() {
+        // Two waypoints in the row under a long box, where every cell costs
+        // NEAR: dropping a row would be cheaper with it, but the author put
+        // the line there.
+        let mut obstacles = Obstacles::new(40, 7);
+        obstacles.add(area(bounds(2, 0, 38, 2)), true, None);
+        let mut req = request(&obstacles, (3, 6), (36, 6));
+        req.via = vec![
+            obstacles.cell(3, 2).unwrap(),
+            obstacles.cell(36, 2).unwrap(),
+        ];
+        let path = GridRouter::default().route(&req, &obstacles).unwrap();
+        let cells = xy(&obstacles, &path);
+        assert!(
+            cells.iter().all(|&(x, y)| y != 3 || x == 3 || x == 36),
+            "{cells:?}"
+        );
+    }
+
+    #[test]
+    fn cut_loops_removes_every_return_to_a_cell() {
+        let mut path = vec![1, 2, 3, 4, 2, 5];
+        cut_loops(&mut path);
+        assert_eq!(path, [1, 2, 5]);
+        // A spike out and back, and loops inside loops.
+        let mut path = vec![1, 2, 1, 3, 4, 5, 4, 6, 3, 7];
+        cut_loops(&mut path);
+        assert_eq!(path, [1, 3, 7]);
+    }
+
+    #[test]
+    fn a_route_through_waypoints_never_crosses_itself() {
+        // The goal lies on the way to the waypoint: the leg back to it would
+        // loop round and cross the first leg.
+        let obstacles = Obstacles::new(6, 3);
+        let mut req = request(&obstacles, (0, 1), (2, 1));
+        req.via = vec![obstacles.cell(4, 1).unwrap()];
+        let path = GridRouter::default().route(&req, &obstacles).unwrap();
+        let unique: BTreeSet<Cell> = path.iter().copied().collect();
+        assert_eq!(unique.len(), path.len(), "{:?}", xy(&obstacles, &path));
+        assert_eq!(path.last(), obstacles.cell(2, 1).as_ref());
     }
 
     #[test]

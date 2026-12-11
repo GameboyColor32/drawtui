@@ -352,3 +352,52 @@ fn edge_labels_cover_their_line_and_record_the_edge() {
     assert_eq!(write_text(&grid), "──mid──\n");
     assert!(grid.cells.iter().all(|c| c.owner == Some(0)));
 }
+
+#[test]
+fn painted_bounds_cover_exactly_the_painted_text() {
+    // The router blocks these bounds, so lines keep off a label's text: they
+    // must hold every cell paint_label paints in every profile, and for
+    // lines that fit, reach no further left or right than the text does.
+    let cases: [(&[&str], Align, bool); 6] = [
+        (&["Title"], Align::Left, false),
+        (&["Title"], Align::Center, false),
+        (&["Title"], Align::Right, false),
+        (&["ab", "abcdef"], Align::Center, false),
+        (&["a line too long to fit", "x"], Align::Right, true),
+        (&["one", "two", "three"], Align::Center, true),
+    ];
+    for (lines, align, cut) in cases {
+        let label = text_label(Rect::new(1, 1, 12, 2), lines, align);
+        let bounds = crate::layout::text::painted_bounds(&label).expect("text to paint");
+        for glyphs in [GlyphProfile::Unicode, GlyphProfile::Ascii] {
+            let mut n = node(Rect::new(0, 0, 14, 4), NodeKind::Text);
+            n.border = None;
+            n.label = Some(label.clone());
+            let opts = RasterOptions::default().with_glyphs(glyphs);
+            let grid = raster(&scene(14, 4, vec![n]), &opts);
+            let painted: Vec<(u16, u16)> = (0..4)
+                .flat_map(|y| (0..14).map(move |x| (x, y)))
+                .filter(|&(x, y)| grid.get(x, y).is_some_and(|c| !c.symbol.trim().is_empty()))
+                .collect();
+            let inside = |&(x, y): &(u16, u16)| {
+                (bounds.x..bounds.x + bounds.width).contains(&x)
+                    && (bounds.y..bounds.y + bounds.height).contains(&y)
+            };
+            let case = format!("{lines:?} {align:?} {glyphs:?}");
+            assert!(
+                painted.iter().all(inside),
+                "{case}: {painted:?} vs {bounds:?}"
+            );
+            if !cut {
+                let columns: std::collections::BTreeSet<u16> =
+                    painted.iter().map(|c| c.0).collect();
+                assert_eq!(columns.first(), Some(&bounds.x), "{case}");
+                assert_eq!(
+                    columns.last(),
+                    Some(&(bounds.x + bounds.width - 1)),
+                    "{case}"
+                );
+            }
+        }
+    }
+}

@@ -44,6 +44,17 @@ use drawtui_core::{Grid, Theme};
 pub const MAX_CELL: u16 = 256;
 
 /// Settings for [`write_png`].
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::Theme;
+/// use drawtui_png::PngOptions;
+///
+/// let opts = PngOptions::for_theme(Theme::Light).with_cell_size(8, 16);
+/// assert_eq!((opts.cell_width, opts.cell_height), (8, 16));
+/// assert_eq!((opts.foreground, opts.background), ((0, 0, 0), (255, 255, 255)));
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct PngOptions {
@@ -118,6 +129,26 @@ impl PngOptions {
 ///
 /// [`io::ErrorKind::InvalidInput`] when a cell size is 0 or above
 /// [`MAX_CELL`]; otherwise whatever writing to `out` returns.
+///
+/// # Examples
+///
+/// ```
+/// use std::io::ErrorKind;
+///
+/// use drawtui_core::Grid;
+/// use drawtui_png::{PngOptions, write_png};
+///
+/// let grid = Grid::new(3, 2);
+/// let mut png = Vec::new();
+/// write_png(&grid, &PngOptions::default(), &mut png)?;
+/// // The header gives the size: 3 cells of 10 pixels by 2 cells of 20.
+/// assert_eq!(png[16..24], [0, 0, 0, 30, 0, 0, 0, 40]);
+///
+/// let tiny = PngOptions::default().with_cell_size(0, 20);
+/// let err = write_png(&grid, &tiny, &mut Vec::new()).unwrap_err();
+/// assert_eq!(err.kind(), ErrorKind::InvalidInput);
+/// # Ok::<(), std::io::Error>(())
+/// ```
 pub fn write_png<W: Write>(grid: &Grid, opts: &PngOptions, out: W) -> io::Result<()> {
     let sizes = [opts.cell_width, opts.cell_height];
     if sizes.iter().any(|&size| size == 0 || size > MAX_CELL) {

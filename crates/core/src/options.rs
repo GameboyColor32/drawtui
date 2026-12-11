@@ -4,6 +4,18 @@
 //! what you need with the `with_*` setters or by assigning a field.
 
 /// Settings for [`convert`](crate::convert).
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{LayoutOptions, Limits, Options};
+///
+/// let opts = Options::default()
+///     .with_limits(Limits::default().with_max_pages(8))
+///     .with_layout(LayoutOptions::default().with_max_width(Some(100)));
+/// assert_eq!(opts.limits.max_pages, 8);
+/// assert_eq!(opts.layout.max_width, Some(100));
+/// ```
 #[derive(Debug, Clone, PartialEq, Default)]
 #[non_exhaustive]
 pub struct Options {
@@ -34,6 +46,19 @@ impl Options {
 /// Size limits fail the decode; per-cell limits skip the cell with a
 /// diagnostic. The defaults are provisional: each is revisited when the stage
 /// that enforces it lands.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{DecodeError, LimitKind, Limits, Options, convert};
+///
+/// let opts = Options::default().with_limits(Limits::default().with_max_input_bytes(1024));
+/// let large = vec![b' '; 2048];
+/// assert_eq!(
+///     convert(&large, &opts),
+///     Err(DecodeError::LimitExceeded { limit: LimitKind::InputBytes, max: 1024 })
+/// );
+/// ```
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct Limits {
@@ -142,6 +167,28 @@ impl Limits {
 }
 
 /// How the diagram is fitted onto the cell grid.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{LayoutOptions, Options, convert};
+///
+/// // Two boxes 800 pixels apart.
+/// let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+///   <mxCell id="a" value="A" vertex="1" parent="1">
+///     <mxGeometry width="80" height="40" as="geometry"/>
+///   </mxCell>
+///   <mxCell id="b" value="B" vertex="1" parent="1">
+///     <mxGeometry x="880" width="80" height="40" as="geometry"/>
+///   </mxCell>
+/// </root></mxGraphModel>"#;
+/// let wide = convert(input, &Options::default())?;
+/// let layout = LayoutOptions::default().with_max_width(Some(40));
+/// let narrow = convert(input, &Options::default().with_layout(layout))?;
+/// assert!(wide[0].scene.size.width > 40);
+/// assert!(narrow[0].scene.size.width <= 40);
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct LayoutOptions {
@@ -207,6 +254,25 @@ impl LayoutOptions {
 }
 
 /// How pixel geometry maps to cells (Q6).
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{Fit, LayoutOptions, Options, convert};
+///
+/// let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+///   <mxCell id="a" value="Authentication service" vertex="1" parent="1">
+///     <mxGeometry width="80" height="40" as="geometry"/>
+///   </mxCell>
+/// </root></mxGraphModel>"#;
+/// let compress = convert(input, &Options::default())?;
+/// let layout = LayoutOptions::default().with_fit(Fit::Scale { px_per_col: 8.0 });
+/// let scale = convert(input, &Options::default().with_layout(layout))?;
+/// // Compress widens the box for its label; the scale keeps 80 / 8 columns.
+/// assert_eq!(compress[0].scene.size.width, 26);
+/// assert_eq!(scale[0].scene.size.width, 10);
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 #[non_exhaustive]
 pub enum Fit {
@@ -222,6 +288,16 @@ pub enum Fit {
 }
 
 /// Which router computes edge paths (Q8).
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{LayoutOptions, RouterKind};
+///
+/// // The grid router is the default, and the only one so far.
+/// let layout = LayoutOptions::default().with_router(RouterKind::Grid);
+/// assert_eq!(layout, LayoutOptions::default());
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub enum RouterKind {
@@ -231,6 +307,17 @@ pub enum RouterKind {
 }
 
 /// Settings for [`raster`](crate::raster).
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{GlyphProfile, RasterOptions, Theme};
+///
+/// let opts = RasterOptions::default()
+///     .with_glyphs(GlyphProfile::Ascii)
+///     .with_theme(Theme::Light);
+/// assert_eq!((opts.glyphs, opts.theme), (GlyphProfile::Ascii, Theme::Light));
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct RasterOptions {
@@ -257,6 +344,31 @@ impl RasterOptions {
 }
 
 /// The set of characters the raster may use.
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{GlyphProfile, Options, RasterOptions, convert, raster, write_text};
+///
+/// // `input` holds two boxes, API and DB, and an edge from API to DB.
+/// # let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+/// #   <mxCell id="a" value="API" vertex="1" parent="1">
+/// #     <mxGeometry width="80" height="40" as="geometry"/></mxCell>
+/// #   <mxCell id="b" value="DB" vertex="1" parent="1">
+/// #     <mxGeometry x="160" width="80" height="40" as="geometry"/></mxCell>
+/// #   <mxCell id="e" edge="1" parent="1" source="a" target="b">
+/// #     <mxGeometry relative="1" as="geometry"/></mxCell>
+/// # </root></mxGraphModel>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let middle_row = |glyphs| {
+///     let grid = raster(&pages[0].scene, &RasterOptions::default().with_glyphs(glyphs));
+///     write_text(&grid).lines().nth(1).map(str::to_owned)
+/// };
+/// assert_eq!(middle_row(GlyphProfile::Ascii).as_deref(), Some("|  API   +--------->|   DB   |"));
+/// assert_eq!(middle_row(GlyphProfile::Unicode).as_deref(), Some("│  API   ├─────────▶│   DB   │"));
+/// assert_eq!(middle_row(GlyphProfile::Latin1Box).as_deref(), Some("│  API   ├─────────>│   DB   │"));
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub enum GlyphProfile {
@@ -271,6 +383,26 @@ pub enum GlyphProfile {
 }
 
 /// The terminal's background, which decides how dark-mode colours apply (Q10).
+///
+/// # Examples
+///
+/// ```
+/// use drawtui_core::{Color, Options, RasterOptions, Theme, convert, raster};
+///
+/// let input = br#"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+///   <mxCell id="a" value="A" style="fillColor=light-dark(#fff2cc,#4d3a00);" vertex="1" parent="1">
+///     <mxGeometry width="80" height="40" as="geometry"/>
+///   </mxCell>
+/// </root></mxGraphModel>"#;
+/// let pages = convert(input, &Options::default())?;
+/// let fill = |theme| {
+///     let grid = raster(&pages[0].scene, &RasterOptions::default().with_theme(theme));
+///     grid.get(1, 1).map(|cell| cell.bg)
+/// };
+/// assert_eq!(fill(Theme::Light), Some(Color::Rgb(0xff, 0xf2, 0xcc)));
+/// assert_eq!(fill(Theme::Dark), Some(Color::Rgb(0x4d, 0x3a, 0x00)));
+/// # Ok::<(), drawtui_core::DecodeError>(())
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub enum Theme {

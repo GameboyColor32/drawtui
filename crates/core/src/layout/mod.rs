@@ -127,6 +127,7 @@ pub(crate) fn layout(
     let mut diagnostics = Vec::new();
     let placed = choose(
         &boxes,
+        &parents,
         &points,
         &settings,
         opts.max_width,
@@ -328,6 +329,7 @@ struct Attempt {
 /// diagnostic says so.
 fn choose(
     boxes: &[Shape],
+    parents: &[Option<usize>],
     points: &[PxPoint],
     settings: &Settings,
     max_width: Option<u16>,
@@ -352,7 +354,7 @@ fn choose(
     };
     let fits =
         |p: &Placed| within_limits(p) && max_width.is_none_or(|max| p.width <= u64::from(max));
-    let first = place(boxes, points, settings, base);
+    let first = place(boxes, parents, points, settings, base);
     if fits(&first) {
         return Some(first);
     }
@@ -385,7 +387,7 @@ fn choose(
         });
     }
     for attempt in attempts {
-        let placed = place(boxes, points, settings, attempt);
+        let placed = place(boxes, parents, points, settings, attempt);
         if fits(&placed) {
             return Some(placed);
         }
@@ -396,7 +398,7 @@ fn choose(
         needs: Needs::Capped(cap),
         ..compact
     };
-    let smallest = place(boxes, points, settings, capped(0));
+    let smallest = place(boxes, parents, points, settings, capped(0));
     if !fits(&smallest) {
         if !within_limits(&smallest) {
             diagnostics.push(Diagnostic::new(
@@ -427,7 +429,7 @@ fn choose(
     let mut best = smallest;
     while lo < hi {
         let mid = lo + (hi - lo).div_ceil(2);
-        let placed = place(boxes, points, settings, capped(mid));
+        let placed = place(boxes, parents, points, settings, capped(mid));
         if fits(&placed) {
             lo = mid;
             best = placed;
@@ -614,18 +616,10 @@ impl<'a> Shape<'a> {
                 } else {
                     2 * self.border_cells()
                 };
-                out.push(Extent { lo, hi, need: lane });
-                out.push(Extent {
-                    lo,
-                    hi: lo + header.size,
-                    need: self.width_need(needs),
-                });
+                out.push(Extent::new(lo, hi, lane));
+                out.push(Extent::new(lo, lo + header.size, self.width_need(needs)));
             }
-            _ => out.push(Extent {
-                lo,
-                hi,
-                need: self.width_need(needs),
-            }),
+            _ => out.push(Extent::new(lo, hi, self.width_need(needs))),
         }
     }
 
@@ -648,18 +642,10 @@ impl<'a> Shape<'a> {
                 } else {
                     2 * self.border_cells()
                 };
-                out.push(Extent { lo, hi, need: lane });
-                out.push(Extent {
-                    lo,
-                    hi: lo + header.size,
-                    need: label,
-                });
+                out.push(Extent::new(lo, hi, lane));
+                out.push(Extent::new(lo, lo + header.size, label));
             }
-            _ => out.push(Extent {
-                lo,
-                hi,
-                need: label,
-            }),
+            _ => out.push(Extent::new(lo, hi, label)),
         }
     }
 
@@ -757,8 +743,28 @@ struct PlacedBox {
     lines: Vec<Vec<Span>>,
 }
 
+/// Gives each box's first extent its parent: the first extent of the box
+/// around it. A swimlane's header band, its second extent, keeps none.
+fn link(extents: &mut [Extent], first: &[usize], parents: &[Option<usize>]) {
+    for (i, &start) in first.iter().enumerate() {
+        if let Some(extent) = extents.get_mut(start) {
+            extent.parent = parents
+                .get(i)
+                .copied()
+                .flatten()
+                .and_then(|p| first.get(p).copied());
+        }
+    }
+}
+
 /// Fits the page once: x, then wrapping, then y.
-fn place(boxes: &[Shape], points: &[PxPoint], settings: &Settings, attempt: Attempt) -> Placed {
+fn place(
+    boxes: &[Shape],
+    parents: &[Option<usize>],
+    points: &[PxPoint],
+    settings: &Settings,
+    attempt: Attempt,
+) -> Placed {
     let needs = attempt.needs;
     let mut extents = Vec::with_capacity(boxes.len() + 1);
     let mut first_x = Vec::with_capacity(boxes.len());
@@ -766,6 +772,7 @@ fn place(boxes: &[Shape], points: &[PxPoint], settings: &Settings, attempt: Atte
         first_x.push(extents.len());
         b.x_extents(needs, &mut extents);
     }
+    link(&mut extents, &first_x, parents);
     let point_xs: Vec<f64> = points.iter().map(|p| p.x).collect();
     let Fitted {
         ranges: xs,
@@ -802,6 +809,7 @@ fn place(boxes: &[Shape], points: &[PxPoint], settings: &Settings, attempt: Atte
         first_y.push(extents.len());
         b.y_extents(lines.len(), needs, &mut extents);
     }
+    link(&mut extents, &first_y, parents);
     let point_ys: Vec<f64> = points.iter().map(|p| p.y).collect();
     let Fitted {
         ranges: ys,

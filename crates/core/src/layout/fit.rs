@@ -22,6 +22,20 @@ pub(crate) struct Extent {
     pub(crate) hi: f64,
     /// The fewest cells the box may take.
     pub(crate) need: u64,
+    /// The extent of the nearest enclosing box, by index.
+    pub(crate) parent: Option<usize>,
+}
+
+impl Extent {
+    /// An extent with no parent, linked later.
+    pub(crate) const fn new(lo: f64, hi: f64, need: u64) -> Self {
+        Self {
+            lo,
+            hi,
+            need,
+            parent: None,
+        }
+    }
 }
 
 /// How pixels become cells before growth.
@@ -43,9 +57,17 @@ pub(crate) struct Fitted {
 }
 
 /// Fits `extents` and `points` on one axis. Boundaries closer than `snap`
-/// pixels to the first boundary of their stop merge into it, except that a
-/// box's high boundary never merges into the stop of its own low boundary,
-/// so every box with a positive size spans at least one band.
+/// pixels to the first boundary of their stop merge into it, with two
+/// exceptions. A box's high boundary never merges into the stop of its own
+/// low boundary, so every box with a positive size spans at least one band.
+/// And a boundary strictly inside an enclosing box never merges into that
+/// box's boundaries, so a child near its container's edge keeps its border
+/// inside the container's. Boundaries at the same value always share a
+/// stop.
+///
+/// A swimlane's header band needs no such rule: its separator is drawn on
+/// the band's last cell, so a child starting at the band's end is already
+/// clear of it.
 pub(crate) fn fit(extents: &[Extent], points: &[f64], snap: f64, scale: Scale) -> Fitted {
     // Points in empty space become boundaries of zero width, after the
     // extents.
@@ -53,11 +75,7 @@ pub(crate) fn fit(extents: &[Extent], points: &[f64], snap: f64, scale: Scale) -
     let lone: Vec<Extent> = points
         .iter()
         .filter(|&&v| !inside(&covered, v))
-        .map(|&v| Extent {
-            lo: v,
-            hi: v,
-            need: 0,
-        })
+        .map(|&v| Extent::new(v, v, 0))
         .collect();
     let all: Vec<Extent> = extents.iter().chain(&lone).copied().collect();
     let extents = &all[..];
@@ -73,6 +91,7 @@ pub(crate) fn fit(extents: &[Extent], points: &[f64], snap: f64, scale: Scale) -
     let mut stops: Vec<f64> = Vec::new();
     let mut low_stop = vec![usize::MAX; extents.len()];
     let mut high_stop = vec![0; extents.len()];
+    let mut nesting = Nesting::new(extents);
     let mut i = 0;
     while i < bounds.len() {
         let value = bounds[i].0;
@@ -87,6 +106,7 @@ pub(crate) fn fit(extents: &[Extent], points: &[f64], snap: f64, scale: Scale) -
             Some(c) => {
                 value - stops[c] > snap
                     || group.iter().any(|&(_, high, e)| high && low_stop[e] == c)
+                    || group.iter().any(|&(_, _, e)| nesting.apart(e, value, c))
             }
         };
         if new_stop {
@@ -99,6 +119,7 @@ pub(crate) fn fit(extents: &[Extent], points: &[f64], snap: f64, scale: Scale) -
             } else {
                 low_stop[e] = stop;
             }
+            nesting.add(e, value, stop);
         }
         i = j;
     }
@@ -162,6 +183,73 @@ pub(crate) fn fit(extents: &[Extent], points: &[f64], snap: f64, scale: Scale) -
         ranges,
         points,
         total: position.last().copied().unwrap_or(0),
+    }
+}
+
+/// Which boundaries of nested boxes the stop being built holds, so that a
+/// boundary inside an enclosing box keeps out of that box's stop. Each mark
+/// is the latest stop that set it: stops only grow, so a mark left by an
+/// earlier stop never matches the current one, and nothing needs clearing.
+struct Nesting<'a> {
+    extents: &'a [Extent],
+    /// The latest stop holding a boundary of each extent.
+    own: Vec<usize>,
+    /// The latest stop holding a boundary of an enclosed box that lies
+    /// strictly inside each extent.
+    inner: Vec<usize>,
+}
+
+impl<'a> Nesting<'a> {
+    fn new(extents: &'a [Extent]) -> Self {
+        let none = vec![usize::MAX; extents.len()];
+        Self {
+            extents,
+            own: none.clone(),
+            inner: none,
+        }
+    }
+
+    /// The extents enclosing `e`, nearest first. The walk is bounded, as a
+    /// guard against a cycle.
+    fn ancestors(&self, e: usize) -> impl Iterator<Item = usize> + '_ {
+        let count = self.extents.len();
+        let mut current = self.extents[e].parent;
+        let mut steps = 0;
+        std::iter::from_fn(move || {
+            let a = current.filter(|&a| a < count && steps < count)?;
+            steps += 1;
+            current = self.extents[a].parent;
+            Some(a)
+        })
+    }
+
+    /// Whether `e`'s boundary at `value` must start a stop of its own rather
+    /// than join stop `c`, whose boundaries are all below `value`.
+    fn apart(&self, e: usize, value: f64, c: usize) -> bool {
+        // Stop c holds the boundary of a box inside e, strictly inside e.
+        if self.inner[e] == c {
+            return true;
+        }
+        // `value` is strictly inside an enclosing box whose low boundary
+        // stop c holds: its high boundary is beyond `value`.
+        self.ancestors(e)
+            .any(|a| self.own[a] == c && value < self.extents[a].hi)
+    }
+
+    /// Records that `e`'s boundary at `value` joined `stop`.
+    fn add(&mut self, e: usize, value: f64, stop: usize) {
+        self.own[e] = stop;
+        let mut current = self.extents[e].parent;
+        for _ in 0..self.extents.len() {
+            let Some(a) = current.filter(|&a| a < self.extents.len()) else {
+                break;
+            };
+            let enclosing = self.extents[a];
+            if enclosing.lo < value && value < enclosing.hi {
+                self.inner[a] = stop;
+            }
+            current = enclosing.parent;
+        }
     }
 }
 
@@ -305,7 +393,14 @@ mod tests {
     use super::*;
 
     fn extent(lo: f64, hi: f64, need: u64) -> Extent {
-        Extent { lo, hi, need }
+        Extent::new(lo, hi, need)
+    }
+
+    fn child(lo: f64, hi: f64, need: u64, parent: usize) -> Extent {
+        Extent {
+            parent: Some(parent),
+            ..Extent::new(lo, hi, need)
+        }
     }
 
     const EIGHT: Scale = Scale::PxPerCell(8.0);
@@ -340,6 +435,73 @@ mod tests {
     fn close_boundaries_snap_together() {
         let fitted = boxes(&[extent(0.0, 80.0, 0), extent(3.0, 82.0, 0)], 5.0, EIGHT);
         assert_eq!(fitted.ranges, [(0, 10), (0, 10)]);
+    }
+
+    #[test]
+    fn a_child_near_its_containers_edges_stays_inside_them() {
+        // 3 px in from the left and 4 px in from the right: within the snap
+        // of the container's edges, but a child's edges keep their own band.
+        let fitted = boxes(
+            &[extent(0.0, 240.0, 0), child(3.0, 236.0, 0, 0)],
+            5.0,
+            EIGHT,
+        );
+        let [(outer_lo, outer_hi), (inner_lo, inner_hi)] = fitted.ranges[..] else {
+            panic!("two ranges");
+        };
+        assert!(outer_lo < inner_lo, "{:?}", fitted.ranges);
+        assert!(inner_hi < outer_hi, "{:?}", fitted.ranges);
+        // The same holds for a grandchild near its grandparent's edge.
+        let fitted = boxes(
+            &[
+                extent(0.0, 240.0, 0),
+                child(100.0, 237.0, 0, 0),
+                child(200.0, 234.0, 0, 1),
+            ],
+            5.0,
+            EIGHT,
+        );
+        let ends: Vec<u64> = fitted.ranges.iter().map(|r| r.1).collect();
+        assert!(ends[2] < ends[1] && ends[1] < ends[0], "{ends:?}");
+    }
+
+    #[test]
+    fn flush_and_outside_edges_still_merge() {
+        // A child flush with its container shares its edge, as before.
+        let fitted = boxes(
+            &[extent(0.0, 240.0, 0), child(0.0, 240.0, 0, 0)],
+            5.0,
+            EIGHT,
+        );
+        assert_eq!(fitted.ranges, [(0, 30), (0, 30)]);
+        // A child sticking out by 3 px is not inside, so its edge snaps to
+        // the container's.
+        let fitted = boxes(
+            &[extent(0.0, 240.0, 0), child(-3.0, 120.0, 0, 0)],
+            5.0,
+            EIGHT,
+        );
+        assert_eq!(fitted.ranges[0].0, fitted.ranges[1].0);
+        // Boxes that are not nested snap as before.
+        let fitted = boxes(&[extent(0.0, 80.0, 0), extent(3.0, 82.0, 0)], 5.0, EIGHT);
+        assert_eq!(fitted.ranges, [(0, 10), (0, 10)]);
+    }
+
+    #[test]
+    fn a_header_line_still_snaps() {
+        // A lane with a 30 px header band, which has no parent, and a child
+        // 2 px below the header line: the child starts where the band ends,
+        // one cell below the separator drawn on the band's last cell.
+        let fitted = boxes(
+            &[
+                extent(0.0, 240.0, 0),
+                extent(0.0, 30.0, 0),
+                child(32.0, 120.0, 0, 0),
+            ],
+            5.0,
+            EIGHT,
+        );
+        assert_eq!(fitted.ranges[1].1, fitted.ranges[2].0);
     }
 
     #[test]

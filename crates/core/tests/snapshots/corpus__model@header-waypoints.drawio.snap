@@ -1,0 +1,36 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/header-waypoints.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "header-waypoints")
+  adaptive colours: auto, no background
+  vertex "lane" swimlane at (40, 40) size 300x200
+    header: 30 on the top
+    shape: swimlane
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Lane"[bold]
+  vertex "api" rect at (70, 130) size 100x60 in "lane"
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "API"
+  vertex "db" rect at (420, 130) size 120x60
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "DB"
+  edge "sql"
+    source: vertex "api"
+    target: vertex "db"
+    waypoints: (120, 80) (480, 80)
+    line: default, width 1
+    markers: none at the start, arrow at the end
+    label "sql" along 0, across 0, offset (0, 0): center, middle
+      | "SQL"

@@ -1,0 +1,42 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/swimlane-headers.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "swimlane-headers")
+  adaptive colours: auto, no background
+  vertex "api" rect at (260, 40) size 120x60
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "API"
+  vertex "outer" swimlane at (40, 180) size 400x260
+    header: 30 on the top
+    shape: swimlane
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Outer lane"[bold]
+  vertex "inner" swimlane at (60, 230) size 360x190 in "outer"
+    header: 30 on the top
+    shape: swimlane
+    border: default, width 1
+    fill: default
+    label: left, middle, wrapped
+      | "Inner lane, title on the left"[bold]
+  vertex "tool" rect at (260, 300) size 120x60 in "inner"
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Tool"
+  edge "calls"
+    source: vertex "tool" at (0.5, 0) + (0, 0)
+    target: vertex "api" at (0.5, 1) + (0, 0)
+    line: default, width 1
+    markers: none at the start, arrow at the end
+    label "calls" along 0, across 0, offset (0, 0): center, middle
+      | "calls"

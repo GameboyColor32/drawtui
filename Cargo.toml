@@ -3,16 +3,19 @@ resolver = "3"
 members = ["crates/*", "tools/*"]
 
 [workspace.package]
-version = "0.0.0"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
 repository = "https://github.com/GameboyColor32/drawtui"
+# One README for every crate. Its links are absolute, since crates.io
+# resolves relative ones against each crate's folder.
+readme = "README.md"
 
 [workspace.dependencies]
-drawtui-core = { path = "crates/core", version = "0.0.0" }
-drawtui-ratatui = { path = "crates/ratatui", version = "0.0.0" }
-drawtui-png = { path = "crates/png", version = "0.0.0" }
+drawtui-core = { path = "crates/core", version = "0.1.0" }
+drawtui-ratatui = { path = "crates/ratatui", version = "0.1.0" }
+drawtui-png = { path = "crates/png", version = "0.1.0" }
 insta = { version = "1.49.0", features = ["glob"] }
 
 # Size-optimised build for the Wasm size report in CI; see tools/wasm-size.
