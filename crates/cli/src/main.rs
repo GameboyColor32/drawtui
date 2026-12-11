@@ -9,9 +9,12 @@ use std::process::ExitCode;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use drawtui_core::{
-    ColorDepth, Diagnostic, Fit, GlyphProfile, LayoutOptions, Limits, Options, PageScene,
+    ColorDepth, Diagnostic, Fit, GlyphProfile, Grid, LayoutOptions, Limits, Options, PageScene,
     RasterOptions, Severity, Theme, convert, raster, write_ansi, write_text,
 };
+use drawtui_png::{PngOptions, write_png};
+use unicode_segmentation::UnicodeSegmentation;
+use unicode_width::UnicodeWidthStr;
 
 mod view;
 
@@ -184,6 +187,10 @@ enum FormatChoice {
     /// The chosen pages as a JSON array, each a name and its Scene: the
     /// layout, before glyphs, theme and colour apply.
     Json,
+    /// A PNG image, in full colour on the theme's background, for a file or
+    /// a pipe rather than a terminal. With `--page all`, the pages one under
+    /// another, each under its name.
+    Png,
 }
 
 fn main() -> ExitCode {
@@ -217,17 +224,30 @@ fn print(cli: &Cli, path: &Path) -> ExitCode {
         },
     };
     let out = match cli.format {
-        FormatChoice::Json => json(chosen),
-        FormatChoice::Text => drawing(chosen, cli, None),
+        FormatChoice::Json => json(chosen).into_bytes(),
+        FormatChoice::Text => drawing(chosen, cli, None).into_bytes(),
         FormatChoice::Ansi => {
             let depth = color_depth(cli.render.color, io::stdout().is_terminal(), &|name| {
                 std::env::var_os(name)
             });
-            drawing(chosen, cli, depth)
+            drawing(chosen, cli, depth).into_bytes()
+        }
+        FormatChoice::Png => {
+            if io::stdout().is_terminal() {
+                eprintln!(
+                    "drawtui: --format png writes an image, which a terminal cannot show; redirect it to a file, as in drawtui {} --format png > diagram.png",
+                    path.display()
+                );
+                return ExitCode::from(2);
+            }
+            match image(path, chosen, cli) {
+                Some(png) => png,
+                None => return ExitCode::from(2),
+            }
         }
     };
     // A closed pipe, as with `| head`, is not an error worth reporting.
-    let _ = io::stdout().lock().write_all(out.as_bytes());
+    let _ = io::stdout().lock().write_all(&out);
     report(chosen, cli.diagnostics);
     ExitCode::SUCCESS
 }
@@ -251,6 +271,94 @@ fn drawing(pages: &[PageScene], cli: &Cli, depth: Option<ColorDepth>) -> String 
         });
     }
     out
+}
+
+/// The pages as one PNG image, on the theme's background: the chosen page,
+/// or with `--page all` every page under its title line, as the text shows
+/// them. `None` after saying on stderr that the pages together are too big.
+fn image(path: &Path, pages: &[PageScene], cli: &Cli) -> Option<Vec<u8>> {
+    let raster_opts = cli.render.raster_options();
+    let mut grids = pages.iter().map(|page| raster(&page.scene, &raster_opts));
+    let grid = match cli.page {
+        PageChoice::All => {
+            let max_cells = cli.render.options().limits.max_output_cells;
+            let stacked = stack(pages, grids, max_cells);
+            if stacked.is_none() {
+                eprintln!(
+                    "drawtui: {} is too big for one image with every page; pick one with --page N",
+                    path.display()
+                );
+            }
+            stacked?
+        }
+        PageChoice::One(_) => grids.next().unwrap_or_else(|| Grid::new(0, 0)),
+    };
+    let mut out = Vec::new();
+    // Writing to a Vec fails only on a cell size out of range, and the
+    // default one is in range.
+    write_png(&grid, &PngOptions::for_theme(raster_opts.theme), &mut out)
+        .expect("the default cell size is valid");
+    Some(out)
+}
+
+/// Pages one under another, each under a `== name ==` title line and after a
+/// blank line, as `--page all` prints them as text. `None` if the result
+/// would have more than `max_cells` cells or rows than a Grid holds.
+fn stack(pages: &[PageScene], grids: impl Iterator<Item = Grid>, max_cells: u64) -> Option<Grid> {
+    let grids: Vec<Grid> = grids.collect();
+    // Each title's graphemes, with the cells each takes; control characters
+    // and zero-width graphemes take none.
+    let titles: Vec<String> = pages.iter().map(|p| format!("== {} ==", p.name)).collect();
+    let titles: Vec<Vec<(&str, usize)>> = titles
+        .iter()
+        .map(|title| {
+            title
+                .graphemes(true)
+                .filter(|g| !g.chars().any(char::is_control))
+                .map(|g| (g, g.width()))
+                .filter(|&(_, width)| width > 0)
+                .collect()
+        })
+        .collect();
+    let title_width = |title: &[(&str, usize)]| title.iter().map(|&(_, w)| w).sum::<usize>();
+    let width = grids
+        .iter()
+        .map(|g| usize::from(g.width))
+        .chain(titles.iter().map(|t| title_width(t)))
+        .max()
+        .unwrap_or(0);
+    let height = grids
+        .iter()
+        .map(|g| usize::from(g.height) + 2)
+        .sum::<usize>();
+    // No blank line before the first page.
+    let height = height.saturating_sub(1);
+    let cells = u64::try_from(width.saturating_mul(height)).unwrap_or(u64::MAX);
+    if cells > max_cells {
+        return None;
+    }
+    let mut stacked = Grid::new(u16::try_from(width).ok()?, u16::try_from(height).ok()?);
+    let mut top = 0_u16;
+    for (grid, title) in grids.iter().zip(&titles) {
+        let mut x = 0_u16;
+        for &(grapheme, cells) in title {
+            for i in 0..cells {
+                if let Some(cell) = stacked.get_mut(x, top) {
+                    (if i == 0 { grapheme } else { "" }).clone_into(&mut cell.symbol);
+                }
+                x = x.saturating_add(1);
+            }
+        }
+        for y in 0..grid.height {
+            for x in 0..grid.width {
+                if let (Some(from), Some(to)) = (grid.get(x, y), stacked.get_mut(x, top + 1 + y)) {
+                    to.clone_from(from);
+                }
+            }
+        }
+        top = top.saturating_add(grid.height).saturating_add(2);
+    }
+    Some(stacked)
 }
 
 /// The pages as a JSON array, always, so one page and `--page all` read the
@@ -426,6 +534,39 @@ fn read_input(path: &Path, limits: &Limits) -> io::Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stack_lays_pages_out_as_the_text_does() {
+        let input = r#"<mxfile>
+          <diagram name="One"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+            <mxCell id="2" value="A long label" vertex="1" parent="1">
+              <mxGeometry width="160" height="40" as="geometry"/></mxCell>
+          </root></mxGraphModel></diagram>
+          <diagram name="漢字 two"/>
+        </mxfile>"#;
+        let pages = convert(input.as_bytes(), &Options::default()).expect("decodes");
+        let opts = RasterOptions::default();
+        let grids = || pages.iter().map(|page| raster(&page.scene, &opts));
+        let stacked = stack(&pages, grids(), u64::MAX).expect("fits");
+        let expected: Vec<String> = pages
+            .iter()
+            .zip(grids())
+            .map(|(page, grid)| format!("== {} ==\n{}", page.name, write_text(&grid)))
+            .collect();
+        assert_eq!(write_text(&stacked), expected.join("\n"));
+        // The second title, under the first page and a blank line, takes
+        // two cells for each wide character.
+        let row = grids().next().expect("a first page").height + 2;
+        let symbols: Vec<&str> = (2..6)
+            .filter_map(|x| stacked.get(x, row))
+            .map(|c| c.symbol.as_str())
+            .collect();
+        assert_eq!(symbols, [" ", "漢", "", "字"]);
+
+        let cells = u64::from(stacked.width) * u64::from(stacked.height);
+        assert!(stack(&pages, grids(), cells).is_some());
+        assert!(stack(&pages, grids(), cells - 1).is_none());
+    }
 
     fn depth(choice: ColorChoice, terminal: bool, vars: &[(&str, &str)]) -> Option<ColorDepth> {
         let env = |name: &str| {
