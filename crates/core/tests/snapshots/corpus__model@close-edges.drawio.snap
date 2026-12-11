@@ -1,0 +1,40 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/close-edges.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "close-edges")
+  adaptive colours: auto, no background
+  vertex "legend" container at (40, 40) size 240x200
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, top, wrapped
+      | "Legend"
+  vertex "near-left" rect at (43, 100) size 100x40 in "legend"
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "3 px in"
+  vertex "near-bottom" rect at (160, 196) size 100x40 in "legend"
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "4 px up"
+  vertex "lane" swimlane at (320, 40) size 200x200
+    header: 30 on the top
+    shape: swimlane
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "Lane"[bold]
+  vertex "under-header" rect at (360, 72) size 120x40 in "lane"
+    shape: label
+    border: default, width 1
+    fill: default
+    label: center, middle, wrapped
+      | "2 px under"

@@ -485,14 +485,32 @@ fn extents() -> impl Strategy<Value = Vec<Extent>> {
         (0_u32..2000, 1_u32..600, 0_u64..40).prop_map(|(lo, size, need)| {
             // Half pixels, so some boundaries fall within the snap.
             let lo = f64::from(lo) / 2.0;
-            Extent {
-                lo,
-                hi: lo + f64::from(size) / 2.0,
-                need,
-            }
+            Extent::new(lo, lo + f64::from(size) / 2.0, need)
         }),
         1..16,
     )
+    .prop_map(|mut extents| {
+        // Nest each extent in the smallest one that properly contains it,
+        // as a box sits in its container.
+        let parents: Vec<Option<usize>> = extents
+            .iter()
+            .map(|c| {
+                (0..extents.len())
+                    .filter(|&j| {
+                        let p = extents[j];
+                        p.lo <= c.lo && c.hi <= p.hi && p.hi - p.lo > c.hi - c.lo
+                    })
+                    .min_by(|&a, &b| {
+                        let size = |k: usize| extents[k].hi - extents[k].lo;
+                        size(a).total_cmp(&size(b)).then(a.cmp(&b))
+                    })
+            })
+            .collect();
+        for (extent, parent) in extents.iter_mut().zip(parents) {
+            extent.parent = parent;
+        }
+        extents
+    })
 }
 
 proptest! {
@@ -526,6 +544,18 @@ proptest! {
                 // Containment.
                 if b.lo >= a.lo && b.hi <= a.hi {
                     prop_assert!(a0 <= b0 && b1 <= a1, "{j} in {i}: {b0}..{b1} vs {a0}..{a1}");
+                }
+            }
+            // A child's edge inside its parent's stays inside, however
+            // close: it never lands on the parent's border.
+            if let Some(p) = a.parent {
+                let parent = extents[p];
+                let (p0, p1) = fitted.ranges[p];
+                if parent.lo < a.lo {
+                    prop_assert!(p0 < a0, "{i} in {p}: {a0}..{a1} vs {p0}..{p1}");
+                }
+                if a.hi < parent.hi {
+                    prop_assert!(a1 < p1, "{i} in {p}: {a0}..{a1} vs {p0}..{p1}");
                 }
             }
         }

@@ -1,0 +1,31 @@
+---
+source: crates/core/tests/corpus.rs
+expression: text
+input_file: corpus/swimlane-headers.drawio
+---
+pages: 1
+
+page 1 of 1: "Page-1" (id "swimlane-headers")
+  model: grid="1" gridSize="10"
+  cell "0"
+  cell "1" parent "0"
+  cell "api" parent "1" vertex
+    value: "API"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 260, y 40, width 120, height 60
+  cell "outer" parent "1" vertex
+    value: "Outer lane"
+    style: swimlane; whiteSpace=wrap; html=1; startSize=30
+    geometry: x 40, y 180, width 400, height 260
+  cell "inner" parent "outer" vertex
+    value: "Inner lane, title on the left"
+    style: swimlane; whiteSpace=wrap; html=1; startSize=30; align=left; spacingLeft=4
+    geometry: x 20, y 50, width 360, height 190
+  cell "tool" parent "inner" vertex
+    value: "Tool"
+    style: rounded=0; whiteSpace=wrap; html=1
+    geometry: x 200, y 70, width 120, height 60
+  cell "calls" parent "1" edge source "tool" target "api"
+    value: "calls"
+    style: edgeStyle=orthogonalEdgeStyle; rounded=0; html=1; exitX=0.5; exitY=0; entryX=0.5; entryY=1
+    geometry: x 0, y 0, width 0, height 0, relative

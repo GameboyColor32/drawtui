@@ -212,19 +212,26 @@ impl Stage<'_, '_, '_> {
         for (i, rect) in self.input.rects.iter().enumerate() {
             let node = self.input.nodes[i].as_ref();
             let solid = node.is_some_and(|n| n.border.is_some() || n.fill.is_some());
-            let label = node
-                .and_then(|n| n.label.as_ref())
-                .map(|l| self.bounds(l.rect));
-            let separator = node.and_then(|n| match n.kind {
-                NodeKind::Swimlane { header } => separator(n.rect, header).map(|r| self.bounds(r)),
-                _ => None,
-            });
+            let label = node.and_then(|n| n.label.as_ref());
+            // Lines keep off the text; edge labels off the whole rectangle.
+            let text = label.and_then(text::painted_bounds).map(|r| self.bounds(r));
+            let (separator, header) = match node.map(|n| (n.kind, n.rect)) {
+                Some((NodeKind::Swimlane { header }, lane)) => (
+                    separator(lane, header).map(|r| self.bounds(r)),
+                    (header.width > 0 && header.height > 0).then(|| self.bounds(header)),
+                ),
+                _ => (None, None),
+            };
             let area = Area {
                 bounds: self.bounds(*rect),
                 separator,
+                header,
                 parent: self.input.parents[i].and_then(|p| u32::try_from(p).ok()),
             };
-            self.obstacles.add(area, solid, label);
+            self.obstacles.add(area, solid, text);
+            if let Some(label) = label {
+                self.obstacles.reserve(self.bounds(label.rect));
+            }
         }
     }
 
@@ -531,6 +538,7 @@ impl Stage<'_, '_, '_> {
 
         let free = |cell: Cell| {
             self.obstacles.cost(cell, &route.open) == Some(0)
+                && !self.obstacles.reserved(cell)
                 && !arrows.contains(&cell)
                 && !taken.contains(&cell)
                 && (!self.obstacles.has_line(cell)

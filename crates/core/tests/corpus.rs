@@ -33,9 +33,10 @@ fn each_corpus_file(check: impl Fn(&[u8])) {
     });
 }
 
-/// The phase 4 gate: no line passes through a box or a label, except the
-/// containers around its own ends, and every edge routes within the
-/// router's work cap.
+/// The phase 4 gate: no line passes through a box or a label's text,
+/// except the containers around its own ends, and every edge routes within
+/// the router's work cap. A line may pass beside a label's text, as one
+/// crossing a swimlane's header beside its title does.
 #[test]
 fn no_line_crosses_a_box() {
     each_corpus_file(|input| {
@@ -47,16 +48,43 @@ fn no_line_crosses_a_box() {
             for d in &scene.diagnostics {
                 assert_ne!(d.code, DiagnosticCode::EdgeUnrouted, "{}: {d}", page.name);
             }
-            // What blocks a line: a box, or the label of a node without one.
-            let mut blocks: Vec<(&str, Rect)> = Vec::new();
-            for item in &scene.items {
-                if let Item::Node(node) = item {
-                    if node.border.is_some() || node.fill.is_some() {
-                        blocks.push((&node.id, node.rect));
+            // What blocks a line: a box, and the cells a label's text is
+            // painted in, found by painting the nodes alone. Each block keeps
+            // the rectangle that holds it, for the containers around an end.
+            let mut nodes = scene.clone();
+            nodes.items.retain(|item| matches!(item, Item::Node(_)));
+            let painted = raster(&nodes, &RasterOptions::default());
+            // `None` for a box, which blocks all of its rectangle.
+            let mut blocks: Vec<(&str, Rect, Option<Vec<Point>>)> = Vec::new();
+            for (index, item) in nodes.items.iter().enumerate() {
+                let Item::Node(node) = item else { continue };
+                if node.border.is_some() || node.fill.is_some() {
+                    blocks.push((&node.id, node.rect, None));
+                }
+                if let Some(label) = &node.label {
+                    let owner = u32::try_from(index).ok();
+                    let text = rect_cells(label.rect)
+                        .filter(|p| {
+                            painted
+                                .get(p.x, p.y)
+                                .is_some_and(|c| c.owner == owner && !c.symbol.trim().is_empty())
+                        })
+                        .collect::<Vec<_>>();
+                    // A guard on the check itself: visible text was found.
+                    let visible = label
+                        .lines
+                        .iter()
+                        .flatten()
+                        .any(|s| !s.text.trim().is_empty());
+                    if visible && label.rect.width > 0 && label.rect.height > 0 {
+                        assert!(
+                            !text.is_empty(),
+                            "{}: no text painted for {}",
+                            page.name,
+                            node.id
+                        );
                     }
-                    if let Some(label) = &node.label {
-                        blocks.push((&node.id, label.rect));
-                    }
+                    blocks.push((&node.id, label.rect, Some(text)));
                 }
             }
             for item in &scene.items {
@@ -67,11 +95,15 @@ fn no_line_crosses_a_box() {
                 };
                 let ends = [edge.source.as_deref(), edge.target.as_deref()];
                 for &cell in &cells[1..cells.len().saturating_sub(1)] {
-                    for &(id, rect) in &blocks {
-                        let around_an_end = !ends.contains(&Some(id))
-                            && (inside(rect, first) || inside(rect, last));
+                    for (id, rect, text) in &blocks {
+                        let around_an_end = !ends.contains(&Some(*id))
+                            && (inside(*rect, first) || inside(*rect, last));
+                        let blocked = match text {
+                            None => inside(*rect, cell),
+                            Some(text) => text.contains(&cell),
+                        };
                         assert!(
-                            !inside(rect, cell) || around_an_end,
+                            !blocked || around_an_end,
                             "{}: edge {} passes through {id} at {cell:?}",
                             page.name,
                             edge.id
@@ -81,6 +113,13 @@ fn no_line_crosses_a_box() {
             }
         }
     });
+}
+
+/// Every cell of `rect`.
+fn rect_cells(rect: Rect) -> impl Iterator<Item = Point> {
+    (rect.y..rect.y.saturating_add(rect.height)).flat_map(move |y| {
+        (rect.x..rect.x.saturating_add(rect.width)).map(move |x| Point::new(x, y))
+    })
 }
 
 /// The phase 6 gate: every page of every corpus file comes back from JSON

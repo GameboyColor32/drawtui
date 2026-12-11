@@ -19,6 +19,9 @@ Small draw.io files drawn for this project, one per feature (Q19 in [architectur
 | `malformed-page.drawio` | One good page beside pages with bad base64, bad deflate and a non-model root |
 | `malformed-xml.drawio` | Truncated XML: the one corpus file that fails to decode |
 | `nesting.drawio` | A group, a container with a relative child, horizontal and vertical swimlanes, a collapsed swimlane, a table |
+| `close-edges.drawio` | Children 3 and 4 px inside their container's edges, which stay inside its border, and a child 2 px under a swimlane's header line |
+| `swimlane-headers.drawio` | An edge from a box in two nested swimlanes to a box above them, which crosses both headers beside their titles, centred and on the left |
+| `header-waypoints.drawio` | An edge from a box in a swimlane with two waypoints just under its header, which must keep to the waypoints' row and not cross itself |
 | `shapes.drawio` | Each kind of shape: rectangles, rounded, ellipses, text, images, other shapes and a stencil that fall back, a style without defaults, dashed and heavy borders |
 | `html-labels.drawio` | Every HTML element Q4 lists, CSS colours and emphasis, entities, a control character, and a plain-text label |
 | `colours.drawio` | Three pages, one per adaptive colours setting; `light-dark()` pairs, named and `rgb()` colours, `none`, invalid colours, page backgrounds |

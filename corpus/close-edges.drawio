@@ -1,0 +1,25 @@
+<mxfile host="drawtui">
+  <diagram name="Page-1" id="close-edges">
+    <mxGraphModel grid="1" gridSize="10">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="legend" value="Legend" style="rounded=0;whiteSpace=wrap;html=1;container=1;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="40" y="40" width="240" height="200" as="geometry"/>
+        </mxCell>
+        <mxCell id="near-left" value="3 px in" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="legend">
+          <mxGeometry x="3" y="60" width="100" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="near-bottom" value="4 px up" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="legend">
+          <mxGeometry x="120" y="156" width="100" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane" value="Lane" style="swimlane;whiteSpace=wrap;html=1;startSize=30;" vertex="1" parent="1">
+          <mxGeometry x="320" y="40" width="200" height="200" as="geometry"/>
+        </mxCell>
+        <mxCell id="under-header" value="2 px under" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="lane">
+          <mxGeometry x="40" y="32" width="120" height="40" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

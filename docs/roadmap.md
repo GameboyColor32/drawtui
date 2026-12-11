@@ -148,7 +148,7 @@ Public, documented and installable.
 
 - [x] README: what it does, the fidelity contract, the draw.io disclaimer, screenshots
 - [x] docs.rs documentation and an example for every public type
-- [ ] A local run on private real-world diagrams, never committed, and fixes for what it finds (Q19)
+- [x] A local run on private real-world diagrams, never committed, and fixes for what it finds (Q19)
 - [x] Each crate's package carries `LICENSE-MIT`, `drawtui-core`'s also `LICENSE-APACHE` for the bundled stylesheet, and `drawtui-png`'s the bundled font's licence and notice (Q17)
 - [ ] Repository made public; crates published in dependency order (Q18)
 
